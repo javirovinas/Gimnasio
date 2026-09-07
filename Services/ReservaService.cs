@@ -1,4 +1,5 @@
-﻿using Gimnasio.Enums;
+using Gimnasio.Dtos;
+using Gimnasio.Enums;
 using Gimnasio.Interfaces;
 using Gimnasio.Models;
 using GymApi.Data;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gimnasio.Services
 {
-    public class ReservaService: IReservaService
+    public class ReservaService : IReservaService
     {
         private readonly GimnasioDbContext _context;
 
@@ -15,51 +16,64 @@ namespace Gimnasio.Services
             _context = context;
         }
 
-        public async Task<(bool Sucess, string Message)> CrearReservaAsync(int userId, int classId)
+        public async Task<(bool Success, string Message)> CrearReservaAsync(int userId, int classId)
         {
-            var clase = await _context.Clases.Include(c => c.Reservas).FirstOrDefaultAsync(c => c.Id == classId);
-            if (clase == null) { return (false, "Clase no encontrada"); }
-
-            int reservasActivas = clase.Reservas.Count(r => r.EstadoReserva == EstadoReserva.Activa.GetDescription());
-            if (reservasActivas >= clase.AforoMaximo) { return (false, "Clase llena"); }
-
-            bool yaReservado = clase.Reservas.Any(r => r.UsuarioId == userId && r.EstadoReserva == EstadoReserva.Activa.GetDescription());
-            if (yaReservado) { return (false, "Usuario ya tiene una reserva activa para esta clase"); }
-
             var currentTime = DateTime.Now;
 
-            var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == userId && m.FechaInicioPeriodo > currentTime);
+            // Transacción + bloqueo pesimista de la fila de la clase: serializa las reservas
+            // concurrentes sobre el mismo aforo y evita el sobrecupo (comprobar + insertar sin aislar).
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            var clase = (await _context.Clases
+                .FromSql($"SELECT * FROM \"Clases\" WHERE \"Id\" = {classId} FOR UPDATE")
+                .ToListAsync())
+                .FirstOrDefault();
+            if (clase == null) { return (false, "Clase no encontrada"); }
+
+            if (clase.FechaHora <= currentTime) { return (false, "No se puede reservar una clase que ya ha comenzado o finalizado"); }
+
+            await _context.Entry(clase).Collection(c => c.Reservas).LoadAsync();
+
+            int reservasActivas = clase.Reservas.Count(r => r.EstadoReserva == EstadoReserva.Activa);
+            if (reservasActivas >= clase.AforoMaximo) { return (false, "Clase llena"); }
+
+            bool yaReservado = clase.Reservas.Any(r => r.UsuarioId == userId && r.EstadoReserva == EstadoReserva.Activa);
+            if (yaReservado) { return (false, "Usuario ya tiene una reserva activa para esta clase"); }
+
+            var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == userId
+                && m.FechaInicioPeriodo <= currentTime && m.FechaFinPeriodo >= currentTime);
             var bono = await _context.Bonos.FirstOrDefaultAsync(b => b.UsuarioId == userId && b.FechaCaducidad >= currentTime && b.SesionesDisponibles > 0);
 
-            string tipoCreditoUsado = string.Empty;
+            var tipoCreditoUsado = TipoCreditoUsado.Ninguno;
 
-            if (membresia != null) { 
-            
+            if (membresia != null)
+            {
                 if (membresia.EsIlimitada)
                 {
-                    bool yaTieneReservaHoy = await _context.Reservas.AnyAsync(r => r.UsuarioId == userId 
-                                                                            && r.ClaseId == classId && r.EstadoReserva == EstadoReserva.Activa.GetDescription() 
-                                                                            && r.FechaReserva.Date == clase.FechaHora.Date);
+                    var inicioDia = clase.FechaHora.Date;
+                    var finDia = inicioDia.AddDays(1);
+                    bool yaTieneReservaEseDia = await _context.Reservas.AnyAsync(r => r.UsuarioId == userId
+                                                                            && r.EstadoReserva == EstadoReserva.Activa
+                                                                            && r.Clase.FechaHora >= inicioDia && r.Clase.FechaHora < finDia);
 
-                    if (yaTieneReservaHoy) { return (false, "Tu Tarifa Premium ilimitada sólo permite una clase por día"); }
+                    if (yaTieneReservaEseDia) { return (false, "Tu Tarifa Premium ilimitada sólo permite una clase por día"); }
 
-                    tipoCreditoUsado = TipoCreditoUsado.Ilimitada.GetDescription();
-
-                } 
-                else if (membresia.CreditosDisponibles > 0) 
+                    tipoCreditoUsado = TipoCreditoUsado.Ilimitada;
+                }
+                else if (membresia.CreditosDisponibles > 0)
                 {
                     membresia.CreditosDisponibles--;
-                    tipoCreditoUsado = TipoCreditoUsado.Ilimitada.GetDescription();
+                    tipoCreditoUsado = TipoCreditoUsado.Membresia;
                 }
             }
 
-            if (string.IsNullOrEmpty(tipoCreditoUsado) && bono != null)
+            if (tipoCreditoUsado == TipoCreditoUsado.Ninguno && bono != null)
             {
                 bono.SesionesDisponibles--;
-                tipoCreditoUsado = TipoCreditoUsado.Bono.GetDescription();
+                tipoCreditoUsado = TipoCreditoUsado.Bono;
             }
 
-            if (string.IsNullOrEmpty(tipoCreditoUsado)) { return (false, "No tienes créditos ni membresías activas disponibles para reservar esta clase"); }
+            if (tipoCreditoUsado == TipoCreditoUsado.Ninguno) { return (false, "No tienes créditos ni membresías activas disponibles para reservar esta clase"); }
 
             var nuevaReserva = new Reserva
             {
@@ -67,42 +81,44 @@ namespace Gimnasio.Services
                 ClaseId = classId,
                 FechaReserva = currentTime,
                 TipoCreditoUsado = tipoCreditoUsado,
-                EstadoReserva = EstadoReserva.Activa.GetDescription()
+                EstadoReserva = EstadoReserva.Activa
             };
 
             _context.Reservas.Add(nuevaReserva);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
 
             return (true, "Reserva creada exitosamente");
         }
 
-        public async Task<(bool Success, string Message)> CancelarReservaAsync(int reservaId)
+        public async Task<(bool Success, string Message)> CancelarReservaAsync(int reservaId, int userId)
         {
             var reserva = await _context.Reservas.Include(r => r.Clase).FirstOrDefaultAsync(r => r.Id == reservaId);
 
             if (reserva == null) { return (false, "Reserva no encontrada"); }
-            if (reserva.EstadoReserva != EstadoReserva.Activa.GetDescription()) { return (false, "Solo se pueden cancelar reservas activas"); }
+            if (reserva.UsuarioId != userId) { return (false, "No puedes cancelar una reserva que no es tuya"); }
+            if (reserva.EstadoReserva != EstadoReserva.Activa) { return (false, "Solo se pueden cancelar reservas activas"); }
 
             var currentTime = DateTime.Now;
             var timeLeftForClass = reserva.Clase.FechaHora - currentTime;
 
             if (timeLeftForClass.TotalHours >= 8)
             {
-                reserva.EstadoReserva = EstadoReserva.Cancelada_A_Tiempo.GetDescription();
+                reserva.EstadoReserva = EstadoReserva.Cancelada_A_Tiempo;
                 await DevolverCreditoAsync(reserva);
                 await _context.SaveChangesAsync();
                 return (true, "Reserva cancelada a tiempo, crédito devuelto");
             }
             else if (timeLeftForClass.TotalHours < 8 && timeLeftForClass.TotalMinutes >= 30)
             {
-                reserva.EstadoReserva = EstadoReserva.Cancelada_Tarde.GetDescription();
+                reserva.EstadoReserva = EstadoReserva.Cancelada_Tarde;
                 await DevolverCreditoAsync(reserva);
                 await _context.SaveChangesAsync();
                 return (true, "La cancelación se ha registrado fuera de plazo. Deberás recuperar la sesión en el mismo mes para no perder el crédito.");
             }
             else
             {
-                reserva.EstadoReserva = EstadoReserva.Penalizada.GetDescription();
+                reserva.EstadoReserva = EstadoReserva.Penalizada;
                 await _context.SaveChangesAsync();
                 return (true, "La cancelación se ha registrado fuera de plazo. Has perdido el crédito utilizado para esta reserva.");
             }
@@ -111,18 +127,43 @@ namespace Gimnasio.Services
         private async Task DevolverCreditoAsync(Reserva reserva)
         {
             var currentTime = DateTime.Now;
-            if (reserva.TipoCreditoUsado == TipoCreditoUsado.Membresía.GetDescription())
+            if (reserva.TipoCreditoUsado == TipoCreditoUsado.Membresia)
             {
                 var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == reserva.UsuarioId
                     && m.FechaInicioPeriodo <= currentTime && m.FechaFinPeriodo >= currentTime);
                 if (membresia != null) membresia.CreditosDisponibles++;
-
             }
-            else if (reserva.TipoCreditoUsado == TipoCreditoUsado.Bono.GetDescription())
+            else if (reserva.TipoCreditoUsado == TipoCreditoUsado.Bono)
             {
                 var bono = await _context.Bonos.FirstOrDefaultAsync(b => b.UsuarioId == reserva.UsuarioId && b.FechaCaducidad >= currentTime);
                 if (bono != null) bono.SesionesDisponibles++;
             }
+        }
+
+        public async Task<IEnumerable<Clase>> ObtenerClasesPorRangoAsync(DateTime fechaInicio, DateTime fechaFinal)
+        {
+            return await _context.Clases
+                .Include(c => c.Reservas)
+                .Where(c => c.FechaHora >= fechaInicio && c.FechaHora <= fechaFinal)
+                .OrderBy(c => c.FechaHora)
+                .ToListAsync();
+        }
+
+        public async Task<IEnumerable<ReservaResumenDto>> ObtenerReservasUsuarioAsync(int userId)
+        {
+            return await _context.Reservas
+                .Where(r => r.UsuarioId == userId)
+                .OrderByDescending(r => r.Clase.FechaHora)
+                .Select(r => new ReservaResumenDto
+                {
+                    Id = r.Id,
+                    ClaseId = r.ClaseId,
+                    FechaClase = r.Clase.FechaHora,
+                    FechaReserva = r.FechaReserva,
+                    TipoCreditoUsado = r.TipoCreditoUsado,
+                    EstadoReserva = r.EstadoReserva
+                })
+                .ToListAsync();
         }
     }
 }

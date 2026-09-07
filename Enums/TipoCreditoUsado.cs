@@ -1,9 +1,10 @@
-﻿namespace Gimnasio.Enums
+namespace Gimnasio.Enums
 {
     public enum TipoCreditoUsado
     {
+        Ninguno,
         Ilimitada,
-        Membresía,
+        Membresia,
         Bono
     }
 }

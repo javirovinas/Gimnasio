@@ -1,9 +1,21 @@
-﻿namespace Gimnasio.Dtos
+using System.ComponentModel.DataAnnotations;
+using Gimnasio.Enums;
+
+namespace Gimnasio.Dtos
 {
-    public class ReservaDto
+    /// <summary>Cuerpo para crear una reserva. El usuario se toma del token, no del cuerpo.</summary>
+    public class CrearReservaDto
     {
-        public int UsuarioId { get; set; }
+        [Range(1, int.MaxValue)] public int ClaseId { get; set; }
+    }
+
+    public class ReservaResumenDto
+    {
+        public int Id { get; set; }
         public int ClaseId { get; set; }
-        public int ReservaId { get; set; } = 0;
+        public DateTime FechaClase { get; set; }
+        public DateTime FechaReserva { get; set; }
+        public TipoCreditoUsado TipoCreditoUsado { get; set; }
+        public EstadoReserva EstadoReserva { get; set; }
     }
 }

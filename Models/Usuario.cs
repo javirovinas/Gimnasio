@@ -1,0 +1,21 @@
+using System.Text.Json.Serialization;
+
+namespace Gimnasio.Models
+{
+    public class Usuario : BaseEntity
+    {
+        public required string Matricula { get; set; }
+        public required string Nombre { get; set; }
+        public string? Telefono { get; set; }
+        public required string Email { get; set; }
+
+        // No es 'required' a propósito: una propiedad required no puede llevar [JsonIgnore].
+        // La fija siempre AuthService al registrar y EF al materializar.
+        [JsonIgnore]
+        public string PasswordHash { get; set; } = null!;
+
+        public Membresia? Membresia { get; set; }
+        public ICollection<Reserva> Reservas { get; set; } = new List<Reserva>();
+        public ICollection<Bono> Bonos { get; set; } = new List<Bono>();
+    }
+}

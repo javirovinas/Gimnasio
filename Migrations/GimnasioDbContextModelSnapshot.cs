@@ -31,7 +31,7 @@ namespace Gimnasio.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("FechaCaducidad")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("SesionesDisponibles")
                         .HasColumnType("integer");
@@ -40,6 +40,8 @@ namespace Gimnasio.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
 
                     b.ToTable("Bonos");
                 });
@@ -81,15 +83,23 @@ namespace Gimnasio.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<DateTime>("FechaFinPeriodo")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime>("FechaInicioPeriodo")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("NombreMembresia")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<int>("UsuarioId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
 
                     b.ToTable("Membresias");
                 });
@@ -107,14 +117,16 @@ namespace Gimnasio.Migrations
 
                     b.Property<string>("EstadoReserva")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<DateTime>("FechaReserva")
                         .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("TipoCreditoUsado")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<int>("UsuarioId")
                         .HasColumnType("integer");
@@ -123,7 +135,69 @@ namespace Gimnasio.Migrations
 
                     b.HasIndex("ClaseId");
 
+                    b.HasIndex("UsuarioId");
+
                     b.ToTable("Reservas");
+                });
+
+            modelBuilder.Entity("Gimnasio.Models.Usuario", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Matricula")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Telefono")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("Matricula")
+                        .IsUnique();
+
+                    b.ToTable("Usuarios");
+                });
+
+            modelBuilder.Entity("Gimnasio.Models.Bono", b =>
+                {
+                    b.HasOne("Gimnasio.Models.Usuario", "Usuario")
+                        .WithMany("Bonos")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Gimnasio.Models.Membresia", b =>
+                {
+                    b.HasOne("Gimnasio.Models.Usuario", "Usuario")
+                        .WithOne("Membresia")
+                        .HasForeignKey("Gimnasio.Models.Membresia", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Reserva", b =>
@@ -134,11 +208,28 @@ namespace Gimnasio.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Gimnasio.Models.Usuario", "Usuario")
+                        .WithMany("Reservas")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Clase");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Clase", b =>
                 {
+                    b.Navigation("Reservas");
+                });
+
+            modelBuilder.Entity("Gimnasio.Models.Usuario", b =>
+                {
+                    b.Navigation("Bonos");
+
+                    b.Navigation("Membresia");
+
                     b.Navigation("Reservas");
                 });
 #pragma warning restore 612, 618

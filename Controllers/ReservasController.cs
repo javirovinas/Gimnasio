@@ -1,12 +1,15 @@
-﻿using Gimnasio.Dtos;
+using Gimnasio.Dtos;
+using Gimnasio.Extensions;
 using Gimnasio.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Gimnasio.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class ReservasController: ControllerBase
+    [Authorize]
+    public class ReservasController : ControllerBase
     {
         private readonly IReservaService _reservaService;
 
@@ -15,30 +18,35 @@ namespace Gimnasio.Controllers
             _reservaService = reservaService;
         }
 
-        [HttpPost("crear")]
-        public async Task<IActionResult> CrearReserva([FromBody] ReservaDto dto)
+        [HttpGet("mis-reservas")]
+        public async Task<IActionResult> MisReservas()
         {
-            if (dto == null || dto.UsuarioId <= 0 || dto.ClaseId <= 0) return BadRequest(new { mensaje = "Datos proporcionados no válidos" });
-            
-            var (success, message) = await _reservaService.CrearReservaAsync(dto.UsuarioId, dto.ClaseId);
+            var usuarioId = User.GetUsuarioId();
+            if (usuarioId is null) return Unauthorized();
 
-            if (!success) return BadRequest(new { mensaje = message });
-
-            return Ok(new { mensaje = message });
-
+            return Ok(await _reservaService.ObtenerReservasUsuarioAsync(usuarioId.Value));
         }
 
-        [HttpPost("cancelar")]
-        public async Task<IActionResult> CancelarReserva([FromBody] ReservaDto dto)
+        [HttpPost]
+        public async Task<IActionResult> CrearReserva([FromBody] CrearReservaDto dto)
         {
-            if (dto == null || dto.ReservaId <= 0) return BadRequest(new { mensaje = "No se han encontrado reservas" });
+            var usuarioId = User.GetUsuarioId();
+            if (usuarioId is null) return Unauthorized();
 
-            var (success, message) = await _reservaService.CancelarReservaAsync(dto.ReservaId);
-
+            var (success, message) = await _reservaService.CrearReservaAsync(usuarioId.Value, dto.ClaseId);
             if (!success) return BadRequest(new { mensaje = message });
+            return Ok(new { mensaje = message });
+        }
 
+        [HttpPost("{id:int}/cancelar")]
+        public async Task<IActionResult> CancelarReserva(int id)
+        {
+            var usuarioId = User.GetUsuarioId();
+            if (usuarioId is null) return Unauthorized();
+
+            var (success, message) = await _reservaService.CancelarReservaAsync(id, usuarioId.Value);
+            if (!success) return BadRequest(new { mensaje = message });
             return Ok(new { mensaje = message });
         }
     }
-
 }
