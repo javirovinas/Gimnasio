@@ -1,0 +1,105 @@
+.calendario-controles {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.calendario-controles__rango {
+  margin-left: 0.5rem;
+  font-weight: 600;
+  color: var(--color-texto-suave);
+}
+
+.semana-calendario {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.dia-calendario {
+  background: white;
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+  min-height: 8rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dia-calendario--hoy {
+  outline: 2px solid var(--color-primario);
+  outline-offset: -1px;
+}
+
+.dia-calendario__cabecera {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--color-borde);
+  background: var(--color-fondo-suave);
+  display: flex;
+  flex-direction: column;
+}
+
+.dia-calendario__nombre {
+  font-weight: 600;
+  text-transform: capitalize;
+  font-size: 0.85rem;
+}
+
+.dia-calendario__fecha {
+  font-size: 0.78rem;
+  color: var(--color-texto-suave);
+}
+
+.dia-calendario__clases {
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+}
+
+.dia-calendario__vacio {
+  color: var(--color-texto-suave);
+  font-size: 0.78rem;
+  margin: 0.4rem 0;
+}
+
+.clase-ficha {
+  background: var(--color-fondo-suave);
+  border-radius: 0.375rem;
+  padding: 0.5rem;
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.clase-ficha p {
+  margin: 0;
+}
+
+.clase-ficha__hora {
+  font-weight: 600;
+  color: var(--color-texto);
+}
+
+.clase-ficha__profesor,
+.clase-ficha__plazas {
+  color: var(--color-texto-suave);
+}
+
+.clase-ficha__accion {
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  padding: 0.3rem 0.5rem;
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .semana-calendario {
+    grid-template-columns: 1fr;
+  }
+}

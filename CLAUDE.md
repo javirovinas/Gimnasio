@@ -279,6 +279,30 @@ dominio" arriba:
 - Verificado que la invariante "siempre hay al menos un Admin" (bloqueo en `CambiarRolAsync`)
   sigue intacta: ninguno de estos cambios toca `Rol` ni borra usuarios.
 
+### 2026-10-14 (misma sesión) — Membresía/bono excluyentes, calendario por usuario para staff
+- **Membresía y bono excluyentes hacia delante**: `BonoService.CrearAsync` rechaza dar de alta
+  un bono si el usuario tiene una membresía **activa** (`FechaInicioPeriodo <= now <=
+  FechaFinPeriodo`). La dirección contraria sigue permitida a propósito: crear una membresía NO
+  comprueba si hay un bono con sesiones pendientes (es el caso normal de alguien que pasa de
+  bonos a membresía y le quedan sesiones sueltas por gastar). 3 tests nuevos (`BonoServiceTests`).
+  Total: **41 tests**.
+- **Calendario por usuario (solo Admin/Profesor)**: en `/calendario`, si el rol es Admin o
+  Profesor aparece un desplegable para mirar el calendario de cualquier usuario registrado
+  (reutiliza `GET /api/reservas/usuario/{usuarioId}`, cruzando por `claseId`); en ese modo la
+  acción es de solo lectura ("Reservada" / nada), no se puede reservar en nombre de otro
+  (ver "Pendiente real"). Para un Socio no existe el desplegable: solo ve el suyo (el backend
+  ya lo impedía — `GET /api/usuarios` y `GET /api/reservas/usuario/{id}` son
+  `[Authorize(Roles = RolesGestion.AdminOProfesor)]` —, esto es solo la parte de UI).
+
+### 2026-10-14 (misma sesión) — Vista de calendario en cuadrícula semanal
+- `/calendario` ya no es una tabla plana de los próximos 14 días: es una cuadrícula de 7
+  columnas (lunes a domingo) con navegación `← Semana anterior` / `Hoy` / `Semana siguiente →`.
+  `Calendario` (componente) mantiene `inicioSemana` (el lunes mostrado) y agrupa las clases
+  devueltas por `GET /api/clases/calendario` en un array de 7 días; cada celda lista sus
+  "fichas" de clase (hora, duración, profesores, plazas y la acción de reservar o la etiqueta
+  "Reservada" si se está mirando el calendario de otro usuario). Responsive: pasa a una sola
+  columna por debajo de 860px. Sin cambios de API — es puramente de presentación.
+
 ## Pendiente real (no eran bugs)
 
 - **Manejo de zona horaria** si el negocio deja de ser mono-sede (descartado explícitamente
@@ -289,3 +313,7 @@ dominio" arriba:
   datos preexistentes (asume BD vacía).
 - Crear cliente desde la web no permite fijar matrícula duplicada ni generar contraseña
   aleatoria: el Admin/Profesor tiene que inventarse y comunicar la contraseña a mano.
+- **Reservar/cancelar en nombre de otro usuario**: en el calendario por usuario (Admin/Profesor),
+  hoy es de solo lectura — marca qué clases tiene reservadas esa persona pero no deja crear la
+  reserva por ella. Haría falta un endpoint nuevo (`CrearReservaAsync` toma el `userId` de quien
+  reserva, no de un tercero) y decidir si pasa por las mismas reglas de crédito que el autoservicio.

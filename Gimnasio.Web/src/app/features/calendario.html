@@ -1,50 +1,77 @@
 <div class="contenedor">
-  <h1>Calendario — próximos 14 días</h1>
+  <h1>Calendario</h1>
+
+  <div class="calendario-controles">
+    <button type="button" class="secundario" (click)="semanaAnterior()">← Semana anterior</button>
+    <button type="button" class="secundario" (click)="irAHoy()">Hoy</button>
+    <button type="button" class="secundario" (click)="semanaSiguiente()">Semana siguiente →</button>
+    @if (dias().length > 0) {
+      <span class="calendario-controles__rango">
+        {{ dias()[0].fecha | date: 'd MMM' }} – {{ dias()[6].fecha | date: 'd MMM yyyy' }}
+      </span>
+    }
+  </div>
+
+  @if (usuarios().length > 0) {
+    <label class="selector-usuario-calendario">
+      Ver el calendario de
+      <select name="usuarioSeleccionadoId" [(ngModel)]="usuarioSeleccionadoId" (ngModelChange)="cambiarUsuarioSeleccionado()">
+        <option value="yo">Mí mismo</option>
+        @for (usuario of usuarios(); track usuario.id) {
+          <option [ngValue]="usuario.id">{{ usuario.nombre }} ({{ usuario.email }})</option>
+        }
+      </select>
+    </label>
+  }
 
   @if (mensaje()) {
     <p class="aviso">{{ mensaje() }}</p>
   }
 
-  @if (cargando()) {
-    <p>Cargando clases…</p>
-  } @else if (clases().length === 0) {
-    <p>No hay clases programadas en este rango.</p>
+  @if (cargando() || cargandoReservasAjenas()) {
+    <p>Cargando…</p>
   } @else {
-    <table class="tabla">
-      <thead>
-        <tr>
-          <th>Fecha y hora</th>
-          <th>Duración</th>
-          <th>Profesor</th>
-          <th>Plazas</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (clase of clases(); track clase.id) {
-          <tr>
-            <td>{{ clase.fechaHora | date: 'EEE d MMM, HH:mm' }}</td>
-            <td>{{ clase.duracionMinutos }} min</td>
-            <td>{{ clase.profesores.length ? clase.profesores.map(p => p.nombre).join(', ') : '—' }}</td>
-            <td>{{ clase.plazasOcupadas }} / {{ clase.aforoMaximo }}</td>
-            <td>
-              <button
-                type="button"
-                [disabled]="clase.plazasDisponibles === 0 || reservandoId() === clase.id"
-                (click)="reservar(clase)"
-              >
-                @if (reservandoId() === clase.id) {
-                  Reservando…
-                } @else if (clase.plazasDisponibles === 0) {
-                  Llena
-                } @else {
-                  Reservar
+    <div class="semana-calendario">
+      @for (dia of dias(); track dia.fecha.getTime()) {
+        <div class="dia-calendario" [class.dia-calendario--hoy]="esHoy(dia.fecha)">
+          <div class="dia-calendario__cabecera">
+            <span class="dia-calendario__nombre">{{ dia.fecha | date: 'EEEE' }}</span>
+            <span class="dia-calendario__fecha">{{ dia.fecha | date: 'd MMM' }}</span>
+          </div>
+
+          <div class="dia-calendario__clases">
+            @if (dia.clases.length === 0) {
+              <p class="dia-calendario__vacio">Sin clases</p>
+            }
+            @for (clase of dia.clases; track clase.id) {
+              <div class="clase-ficha">
+                <p class="clase-ficha__hora">{{ clase.fechaHora | date: 'HH:mm' }} · {{ clase.duracionMinutos }} min</p>
+                <p class="clase-ficha__profesor">{{ clase.profesores.length ? clase.profesores.map(p => p.nombre).join(', ') : 'Sin profesor' }}</p>
+                <p class="clase-ficha__plazas">{{ clase.plazasOcupadas }} / {{ clase.aforoMaximo }} plazas</p>
+
+                @if (esMiPropioCalendario()) {
+                  <button
+                    type="button"
+                    class="clase-ficha__accion"
+                    [disabled]="clase.plazasDisponibles === 0 || reservandoId() === clase.id"
+                    (click)="reservar(clase)"
+                  >
+                    @if (reservandoId() === clase.id) {
+                      Reservando…
+                    } @else if (clase.plazasDisponibles === 0) {
+                      Llena
+                    } @else {
+                      Reservar
+                    }
+                  </button>
+                } @else if (tieneReservaElUsuarioSeleccionado(clase)) {
+                  <span class="etiqueta-estado activa">Reservada</span>
                 }
-              </button>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
   }
 </div>

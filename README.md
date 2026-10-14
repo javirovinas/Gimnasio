@@ -124,6 +124,10 @@ exponen navegaciones ni el `PasswordHash`.
   con aviso; <30 min → penalización, se pierde el crédito.
 - **Apertura de calendario**: `AperturaCalendarioTask` (Coravel) crea las clases de la
   semana siguiente cada viernes a las 00:00, según un horario fijo por día.
+- **Membresía y bono excluyentes**: no se puede dar de alta un bono si el usuario tiene una
+  membresía activa. Al revés sí está permitido: una membresía nueva no se bloquea aunque el
+  usuario tenga un bono con sesiones pendientes de gastar (es el caso normal de quien pasa de
+  bonos sueltos a membresía).
 
 ## Cliente web (`Gimnasio.Web/`)
 
@@ -144,6 +148,10 @@ Para que funcione contra la API en `https://localhost:7050` necesitas, una vez:
 2. **CORS**: ya configurado en `Program.cs` (política `ClienteWeb`) para el origen
    `http://localhost:4200`, definido en `Cors:AllowedOrigins` de
    `appsettings.Development.json`. Si cambias el puerto de `ng serve`, actualiza esa lista.
+
+En `/calendario`, un **Admin o Profesor** ve un desplegable para mirar el calendario de
+cualquier usuario registrado (de solo lectura: marca qué clases tiene reservadas, no se puede
+reservar en su nombre); un **Socio** solo ve el suyo, no existe ese desplegable para él.
 
 ## Tests
 
@@ -173,3 +181,5 @@ Ver `CLAUDE.md` para el detalle. Resumen de lo que aún no está:
   con `ng build`.
 - Crear cliente desde la web no genera contraseña aleatoria: el Admin/Profesor tiene que
   inventarse una y comunicarla a mano.
+- Reservar o cancelar en nombre de otro usuario: el calendario por usuario (Admin/Profesor) es
+  de solo lectura, no permite crear la reserva por esa persona.

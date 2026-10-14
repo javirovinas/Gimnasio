@@ -33,6 +33,16 @@ namespace Gimnasio.Services
             if (!await _context.Usuarios.AnyAsync(u => u.Id == dto.UsuarioId))
                 return (false, "Usuario no encontrado", null);
 
+            // Membresía y bono son excluyentes hacia delante: si ya tiene una membresía activa
+            // no se le puede dar de alta un bono nuevo. Lo contrario sí está permitido (un
+            // usuario puede pasar a tener membresía con sesiones de un bono anterior todavía
+            // pendientes de gastar), así que esta comprobación no existe en MembresiaService.
+            var ahora = DateTime.Now;
+            bool tieneMembresiaActiva = await _context.Membresias.AnyAsync(m =>
+                m.UsuarioId == dto.UsuarioId && m.FechaInicioPeriodo <= ahora && m.FechaFinPeriodo >= ahora);
+            if (tieneMembresiaActiva)
+                return (false, "El usuario ya tiene una membresía activa; no se le puede asignar un bono", null);
+
             var bono = new Bono
             {
                 UsuarioId = dto.UsuarioId,
