@@ -91,12 +91,12 @@ namespace Gimnasio.Services
             return (true, "Reserva creada exitosamente");
         }
 
-        public async Task<(bool Success, string Message)> CancelarReservaAsync(int reservaId, int userId)
+        public async Task<(bool Success, string Message)> CancelarReservaAsync(int reservaId, int userId, bool esGestor = false)
         {
             var reserva = await _context.Reservas.Include(r => r.Clase).FirstOrDefaultAsync(r => r.Id == reservaId);
 
             if (reserva == null) { return (false, "Reserva no encontrada"); }
-            if (reserva.UsuarioId != userId) { return (false, "No puedes cancelar una reserva que no es tuya"); }
+            if (!esGestor && reserva.UsuarioId != userId) { return (false, "No puedes cancelar una reserva que no es tuya"); }
             if (reserva.EstadoReserva != EstadoReserva.Activa) { return (false, "Solo se pueden cancelar reservas activas"); }
 
             var currentTime = DateTime.Now;
@@ -144,6 +144,7 @@ namespace Gimnasio.Services
         {
             var clases = await _context.Clases
                 .Include(c => c.Reservas)
+                .Include(c => c.Profesores)
                 .Where(c => c.FechaHora >= fechaInicio && c.FechaHora <= fechaFinal)
                 .OrderBy(c => c.FechaHora)
                 .ToListAsync();
@@ -155,9 +156,11 @@ namespace Gimnasio.Services
                 {
                     Id = c.Id,
                     FechaHora = c.FechaHora,
+                    DuracionMinutos = c.DuracionMinutos,
                     AforoMaximo = c.AforoMaximo,
                     PlazasOcupadas = ocupadas,
-                    PlazasDisponibles = c.AforoMaximo - ocupadas
+                    PlazasDisponibles = c.AforoMaximo - ocupadas,
+                    Profesores = c.Profesores.Select(p => new ProfesorResumenDto { Id = p.Id, Nombre = p.Nombre }).ToList()
                 };
             });
         }

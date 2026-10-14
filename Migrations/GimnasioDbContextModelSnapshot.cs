@@ -22,6 +22,21 @@ namespace Gimnasio.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ClaseUsuario", b =>
+                {
+                    b.Property<int>("ClasesComoProfesorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProfesoresId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ClasesComoProfesorId", "ProfesoresId");
+
+                    b.HasIndex("ProfesoresId");
+
+                    b.ToTable("ClaseProfesor", (string)null);
+                });
+
             modelBuilder.Entity("Gimnasio.Models.Bono", b =>
                 {
                     b.Property<int>("Id")
@@ -43,7 +58,7 @@ namespace Gimnasio.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("Bonos", (string)null);
+                    b.ToTable("Bonos");
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Clase", b =>
@@ -57,12 +72,15 @@ namespace Gimnasio.Migrations
                     b.Property<int>("AforoMaximo")
                         .HasColumnType("integer");
 
+                    b.Property<int>("DuracionMinutos")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("FechaHora")
                         .HasColumnType("timestamp without time zone");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Clases", (string)null);
+                    b.ToTable("Clases");
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Membresia", b =>
@@ -101,7 +119,7 @@ namespace Gimnasio.Migrations
                     b.HasIndex("UsuarioId")
                         .IsUnique();
 
-                    b.ToTable("Membresias", (string)null);
+                    b.ToTable("Membresias");
                 });
 
             modelBuilder.Entity("Gimnasio.Models.RefreshToken", b =>
@@ -135,7 +153,7 @@ namespace Gimnasio.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("RefreshTokens", (string)null);
+                    b.ToTable("RefreshTokens");
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Reserva", b =>
@@ -171,7 +189,7 @@ namespace Gimnasio.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("Reservas", (string)null);
+                    b.ToTable("Reservas");
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Usuario", b =>
@@ -214,7 +232,22 @@ namespace Gimnasio.Migrations
                     b.HasIndex("Matricula")
                         .IsUnique();
 
-                    b.ToTable("Usuarios", (string)null);
+                    b.ToTable("Usuarios");
+                });
+
+            modelBuilder.Entity("ClaseUsuario", b =>
+                {
+                    b.HasOne("Gimnasio.Models.Clase", null)
+                        .WithMany()
+                        .HasForeignKey("ClasesComoProfesorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gimnasio.Models.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ProfesoresId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Bono", b =>

@@ -19,6 +19,7 @@ namespace Gimnasio.Models
         public Membresia? Membresia { get; set; }
         public ICollection<Reserva> Reservas { get; set; } = new List<Reserva>();
         public ICollection<Bono> Bonos { get; set; } = new List<Bono>();
+        public ICollection<Clase> ClasesComoProfesor { get; set; } = new List<Clase>();
 
         [JsonIgnore]
         public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();

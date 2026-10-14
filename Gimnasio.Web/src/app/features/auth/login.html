@@ -1,0 +1,25 @@
+<div class="tarjeta-auth">
+  <h1>Iniciar sesión</h1>
+
+  <form (ngSubmit)="enviar()">
+    <label>
+      Email
+      <input type="email" name="email" [(ngModel)]="email" required autocomplete="email" />
+    </label>
+
+    <label>
+      Contraseña
+      <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" />
+    </label>
+
+    @if (error()) {
+      <p class="error">{{ error() }}</p>
+    }
+
+    <button type="submit" [disabled]="cargando()">
+      {{ cargando() ? 'Entrando…' : 'Entrar' }}
+    </button>
+  </form>
+
+  <p>¿No tienes cuenta? <a routerLink="/registro">Regístrate</a></p>
+</div>

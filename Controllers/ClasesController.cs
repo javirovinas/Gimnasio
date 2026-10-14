@@ -44,15 +44,16 @@ namespace Gimnasio.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = nameof(Rol.Admin))]
+        [Authorize(Roles = RolesGestion.AdminOProfesor)]
         public async Task<IActionResult> Crear([FromBody] CrearClaseDto dto)
         {
-            var clase = await _claseService.CrearAsync(dto);
-            return CreatedAtAction(nameof(Obtener), new { id = clase.Id }, clase);
+            var (success, message, clase) = await _claseService.CrearAsync(dto);
+            if (!success) return BadRequest(new { mensaje = message });
+            return CreatedAtAction(nameof(Obtener), new { id = clase!.Id }, clase);
         }
 
         [HttpPut("{id:int}")]
-        [Authorize(Roles = nameof(Rol.Admin))]
+        [Authorize(Roles = RolesGestion.AdminOProfesor)]
         public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarClaseDto dto)
         {
             var (success, message) = await _claseService.ActualizarAsync(id, dto);
@@ -61,7 +62,7 @@ namespace Gimnasio.Controllers
         }
 
         [HttpDelete("{id:int}")]
-        [Authorize(Roles = nameof(Rol.Admin))]
+        [Authorize(Roles = RolesGestion.AdminOProfesor)]
         public async Task<IActionResult> Eliminar(int id)
         {
             var (success, message) = await _claseService.EliminarAsync(id);

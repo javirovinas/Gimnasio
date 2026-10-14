@@ -52,18 +52,45 @@ namespace Gimnasio.Controllers
         }
 
         [HttpGet]
-        [Authorize(Roles = nameof(Rol.Admin))]
-        public async Task<IActionResult> Listar()
+        [Authorize(Roles = RolesGestion.AdminOProfesor)]
+        public async Task<IActionResult> Listar([FromQuery] Rol? rol = null)
         {
-            return Ok(await _usuarioService.ListarAsync());
+            return Ok(await _usuarioService.ListarAsync(rol));
         }
 
         [HttpGet("{id:int}")]
-        [Authorize(Roles = nameof(Rol.Admin))]
+        [Authorize(Roles = RolesGestion.AdminOProfesor)]
         public async Task<IActionResult> Obtener(int id)
         {
             var perfil = await _usuarioService.GetPerfilUsuarioAsync(id);
             return perfil == null ? NotFound() : Ok(perfil);
+        }
+
+        [HttpPut("{id:int}")]
+        [Authorize(Roles = RolesGestion.AdminOProfesor)]
+        public async Task<IActionResult> ActualizarPerfil(int id, [FromBody] ActualizarPerfilDto dto)
+        {
+            var (success, message) = await _usuarioService.ActualizarPerfilAsync(id, dto);
+            if (!success) return BadRequest(new { mensaje = message });
+            return Ok(new { mensaje = message });
+        }
+
+        [HttpDelete("{id:int}")]
+        [Authorize(Roles = RolesGestion.AdminOProfesor)]
+        public async Task<IActionResult> Eliminar(int id)
+        {
+            var (success, message) = await _usuarioService.EliminarAsync(id);
+            if (!success) return BadRequest(new { mensaje = message });
+            return Ok(new { mensaje = message });
+        }
+
+        [HttpPut("{id:int}/rol")]
+        [Authorize(Roles = nameof(Rol.Admin))]
+        public async Task<IActionResult> CambiarRol(int id, [FromBody] CambiarRolDto dto)
+        {
+            var (success, message) = await _usuarioService.CambiarRolAsync(id, dto.Rol);
+            if (!success) return BadRequest(new { mensaje = message });
+            return Ok(new { mensaje = message });
         }
     }
 }

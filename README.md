@@ -1,6 +1,7 @@
 # API Gestión Gimnasio
 
-API REST para gestionar reservas de clases, aforos, membresías y bonos de un gimnasio.
+API REST para gestionar reservas de clases, aforos, membresías, bonos, clientes y profesores
+de un gimnasio. Incluye un cliente web en Angular (`Gimnasio.Web/`, ver más abajo).
 
 ## Stack
 
@@ -70,17 +71,22 @@ se toma siempre del claim `sub`, nunca del cuerpo de la petición.
 
 ### Roles
 
-Hay dos roles: `Socio` y `Admin`. **El primer usuario que se registra en una base de
-datos vacía se convierte en `Admin` automáticamente**; es el único mecanismo de
-arranque, no hay invitaciones ni promoción por API. El resto de registros quedan como
-`Socio`. Para dar de alta un segundo admin hoy por hoy hay que actualizar la fila en
-la BD a mano (`UPDATE "Usuarios" SET "Rol" = 'Admin' WHERE ...`).
+Hay tres roles: `Socio`, `Profesor` y `Admin`. **El primer usuario que se registra en
+una base de datos vacía se convierte en `Admin` automáticamente**; es el único
+mecanismo de arranque, no hay invitaciones ni registro directo como `Profesor`. El
+resto de registros quedan como `Socio`.
 
-- **Admin**: además de lo de `Socio`, puede crear/actualizar/eliminar clases,
-  membresías y bonos, y listar/consultar a cualquier usuario.
+- **Admin** y **Profesor** (equivalentes salvo lo indicado): crear/editar/borrar
+  clases, membresías y bonos; listar/ver/borrar cualquier usuario; ver y cancelar las
+  reservas de cualquier socio; consultar la membresía/bonos de cualquiera.
+- **Solo Admin**: cambiar el rol de un usuario (`PUT /api/usuarios/{id}/rol`) — es
+  como se asciende a alguien a `Profesor` o `Admin`, o se le revoca el rol.
+- **Borrado protegido**: no se puede borrar un perfil `Profesor` o `Admin` sin
+  revocarle antes el rol a `Socio` (ni siquiera uno mismo), y no se puede quitar el
+  rol al último `Admin` que quede.
 - **Socio**: gestiona sus propias reservas y su propio perfil, y puede consultar su
   propia membresía/bonos (`/usuario/{usuarioId}` con su propio id; con el de otro
-  usuario da 403).
+  usuario da 403 salvo que sea Admin/Profesor).
 
 ## Endpoints principales
 
@@ -90,16 +96,20 @@ la BD a mano (`UPDATE "Usuarios" SET "Rol" = 'Admin' WHERE ...`).
 | POST | `/api/auth/refresh`, `/api/auth/logout` | Renovar (rota el refresh token) / cerrar sesión |
 | GET | `/api/clases/calendario?fechaInicio=&fechaFin=` | Clases del rango con aforo |
 | GET | `/api/clases`, `/api/clases/{id}` | Listado / detalle (cualquier autenticado) |
-| POST/PUT/DELETE | `/api/clases`, `/api/clases/{id}` | Crear/editar/borrar clase (**Admin**) |
+| POST/PUT/DELETE | `/api/clases`, `/api/clases/{id}` | Crear/editar/borrar clase, con `duracionMinutos` y `profesorIds` (**Admin/Profesor**) |
 | GET | `/api/reservas/mis-reservas` | Reservas del usuario |
+| GET | `/api/reservas/usuario/{usuarioId}` | Reservas de cualquier usuario (**Admin/Profesor**) |
 | POST | `/api/reservas` (`{ claseId }`) | Crear reserva |
-| POST | `/api/reservas/{id}/cancelar` | Cancelar reserva propia |
+| POST | `/api/reservas/{id}/cancelar` | Cancelar reserva propia, o cualquiera si eres **Admin/Profesor** |
 | GET/PUT/DELETE | `/api/usuarios/me` | Perfil propio |
-| GET | `/api/usuarios`, `/api/usuarios/{id}` | Listado / detalle (**Admin**) |
-| GET | `/api/membresias/usuario/{usuarioId}` | Propia o de otro si eres **Admin** |
-| POST/PUT/DELETE | `/api/membresias/...` | Alta/edición/borrado de membresía (**Admin**) |
-| GET | `/api/bonos/mis-bonos`, `/api/bonos/usuario/{usuarioId}` | Propios o de otro si eres **Admin** |
-| POST/PUT/DELETE | `/api/bonos/...` | Alta/edición/borrado de bono (**Admin**) |
+| GET | `/api/usuarios`, `/api/usuarios/{id}` | Listado (admite `?rol=`) / detalle (**Admin/Profesor**) |
+| PUT | `/api/usuarios/{id}` | Editar nombre/teléfono de otro usuario (**Admin/Profesor**) |
+| DELETE | `/api/usuarios/{id}` | Borrar perfil ajeno (**Admin/Profesor**, bloqueado si es Profesor/Admin) |
+| PUT | `/api/usuarios/{id}/rol` | Cambiar el rol de alguien (**Admin**) |
+| GET | `/api/membresias/usuario/{usuarioId}` | Propia o de otro si eres **Admin/Profesor** |
+| POST/PUT/DELETE | `/api/membresias/...` | Alta/edición/borrado de membresía (**Admin/Profesor**) |
+| GET | `/api/bonos/mis-bonos`, `/api/bonos/usuario/{usuarioId}` | Propios o de otro si eres **Admin/Profesor** |
+| POST/PUT/DELETE | `/api/bonos/...` | Alta/edición/borrado de bono (**Admin/Profesor**) |
 
 Las respuestas de los CRUD (`Clases`, `Membresias`, `Bonos`) son DTOs de resumen
 (`ClaseResumenDto`, `MembresiaResumenDto`, `BonoResumenDto`), no las entidades de EF: no
@@ -114,6 +124,26 @@ exponen navegaciones ni el `PasswordHash`.
   con aviso; <30 min → penalización, se pierde el crédito.
 - **Apertura de calendario**: `AperturaCalendarioTask` (Coravel) crea las clases de la
   semana siguiente cada viernes a las 00:00, según un horario fijo por día.
+
+## Cliente web (`Gimnasio.Web/`)
+
+SPA en Angular. Vive en el mismo repo pero es un proyecto independiente (no está en
+`Gimnasio.slnx`: Angular no es un proyecto MSBuild).
+
+```bash
+cd Gimnasio.Web
+npm install   # solo la primera vez
+npx ng serve  # http://localhost:4200
+```
+
+Para que funcione contra la API en `https://localhost:7050` necesitas, una vez:
+
+1. **Confiar en el certificado de desarrollo**: `dotnet dev-certs https --trust`. En
+   **Firefox** además hay que activar `security.enterprise_roots.enabled` en `about:config`
+   y reiniciar el navegador (Firefox no usa el almacén de certificados de Windows).
+2. **CORS**: ya configurado en `Program.cs` (política `ClienteWeb`) para el origen
+   `http://localhost:4200`, definido en `Cors:AllowedOrigins` de
+   `appsettings.Development.json`. Si cambias el puerto de `ng serve`, actualiza esa lista.
 
 ## Tests
 
@@ -135,7 +165,11 @@ sobrecupo. Tardan unos segundos más por el arranque del contenedor.
 
 Ver `CLAUDE.md` para el detalle. Resumen de lo que aún no está:
 
-- Invitar o promover un segundo admin sin tocar la BD a mano.
 - Manejo de fechas con zona horaria (hoy todo es hora local / `timestamp without time zone`).
 - Si un refresh token robado se reutiliza tras haber sido rotado, hoy solo se rechaza esa
   llamada; no se revocan en cascada el resto de sesiones del usuario.
+- No se ha probado `Gimnasio.Web` en un navegador real desde una sesión de Claude Code (sin
+  herramienta de automatización de navegador disponible); verificado por API con `curl` y
+  con `ng build`.
+- Crear cliente desde la web no genera contraseña aleatoria: el Admin/Profesor tiene que
+  inventarse una y comunicarla a mano.

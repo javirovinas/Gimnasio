@@ -1,0 +1,42 @@
+<div class="contenedor">
+  <h1>Mi perfil</h1>
+
+  @if (cargando()) {
+    <p>Cargando…</p>
+  } @else if (perfil()) {
+    <div class="tarjeta-perfil">
+      @if (!editando()) {
+        <p><strong>Matrícula:</strong> {{ perfil()!.matricula }}</p>
+        <p><strong>Nombre:</strong> {{ perfil()!.nombre }}</p>
+        <p><strong>Teléfono:</strong> {{ perfil()!.telefono ?? '—' }}</p>
+        <p><strong>Email:</strong> {{ perfil()!.email }}</p>
+        <p><strong>Rol:</strong> {{ perfil()!.rol }}</p>
+        <p><strong>Membresía:</strong> {{ perfil()!.tipoMembresia ?? 'Sin membresía' }}</p>
+        <p><strong>Créditos disponibles:</strong> {{ perfil()!.creditosDisponibles }}</p>
+        @if (perfil()!.vencimientoMembresia) {
+          <p><strong>Vence:</strong> {{ perfil()!.vencimientoMembresia | date: 'd MMM yyyy' }}</p>
+        }
+
+        <button type="button" class="secundario" (click)="editando.set(true)">Editar datos</button>
+      } @else {
+        <label>
+          Nombre
+          <input type="text" name="nombre" [(ngModel)]="nombre" />
+        </label>
+        <label>
+          Teléfono
+          <input type="tel" name="telefono" [(ngModel)]="telefono" />
+        </label>
+
+        <button type="button" [disabled]="guardando()" (click)="guardar()">
+          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secundario" (click)="editando.set(false)">Cancelar</button>
+      }
+
+      @if (mensaje()) {
+        <p class="aviso">{{ mensaje() }}</p>
+      }
+    </div>
+  }
+</div>

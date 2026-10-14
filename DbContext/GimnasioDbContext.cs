@@ -1,5 +1,6 @@
 using Gimnasio.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace GymApi.Data;
 
@@ -14,11 +15,21 @@ public class GimnasioDbContext : DbContext
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    /// <summary>
+    /// Todas las fechas se guardan como hora de pared (sin zona horaria). Npgsql rechaza
+    /// escribir un DateTime con Kind=Utc en una columna "timestamp without time zone"
+    /// (puede llegar así desde el model binding de ASP.NET si un cliente manda una fecha
+    /// con sufijo "Z", p. ej. Angular con Date.toISOString()). Esto solo retira la
+    /// etiqueta Kind; no desplaza el reloj ni hace conversión de zona horaria.
+    /// </summary>
+    private sealed class DateTimeSinZonaConverter() : ValueConverter<DateTime, DateTime>(
+        v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified),
+        v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified));
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        // Todas las fechas se guardan como hora de pared (sin zona horaria). Las clases del
-        // gimnasio son horario local; el código usa DateTime.Now de forma consistente.
         configurationBuilder.Properties<DateTime>().HaveColumnType("timestamp without time zone");
+        configurationBuilder.Properties<DateTime>().HaveConversion<DateTimeSinZonaConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -79,5 +90,10 @@ public class GimnasioDbContext : DbContext
         modelBuilder.Entity<Usuario>()
             .HasIndex(u => u.Matricula)
             .IsUnique();
+
+        modelBuilder.Entity<Clase>()
+            .HasMany(c => c.Profesores)
+            .WithMany(u => u.ClasesComoProfesor)
+            .UsingEntity(j => j.ToTable("ClaseProfesor"));
     }
 }

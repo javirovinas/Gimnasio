@@ -19,11 +19,11 @@ namespace Gimnasio.Extensions
         }
 
         /// <summary>
-        /// Permite el acceso si el usuario autenticado es Admin o si el recurso es suyo
-        /// (mismo usuarioId). Para rutas tipo /usuario/{usuarioId} donde cualquier socio
-        /// podría pedir datos de otro si no se comprobara.
+        /// Permite el acceso si el usuario autenticado es Admin/Profesor (gestionan a
+        /// cualquier socio) o si el recurso es suyo (mismo usuarioId). Para rutas tipo
+        /// /usuario/{usuarioId} donde un socio solo debería poder pedir sus propios datos.
         /// </summary>
-        public static bool EsPropioOAdmin(this ClaimsPrincipal principal, int usuarioId) =>
-            principal.IsInRole(nameof(Rol.Admin)) || principal.GetUsuarioId() == usuarioId;
+        public static bool EsPropioOGestor(this ClaimsPrincipal principal, int usuarioId) =>
+            principal.IsInRole(nameof(Rol.Admin)) || principal.IsInRole(nameof(Rol.Profesor)) || principal.GetUsuarioId() == usuarioId;
     }
 }

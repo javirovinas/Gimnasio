@@ -1,0 +1,78 @@
+<div class="contenedor">
+  <h1>Gestión de clases</h1>
+
+  <form class="formulario-en-linea" (ngSubmit)="guardar()">
+    <label>
+      Fecha
+      <input type="date" name="fecha" [(ngModel)]="fecha" required />
+    </label>
+    <label>
+      Hora
+      <input type="time" name="hora" [(ngModel)]="hora" required />
+    </label>
+    <label>
+      Duración (min)
+      <input type="number" name="duracionMinutos" [(ngModel)]="duracionMinutos" min="10" max="300" required />
+    </label>
+    <label>
+      Aforo máximo
+      <input type="number" name="aforoMaximo" [(ngModel)]="aforoMaximo" min="1" required />
+    </label>
+    <label>
+      Profesores
+      <select multiple name="profesorIds" [(ngModel)]="profesorIdsSeleccionados" class="selector-multiple">
+        @for (profesor of profesores(); track profesor.id) {
+          <option [ngValue]="profesor.id">{{ profesor.nombre }}</option>
+        }
+      </select>
+    </label>
+    <button type="submit" [disabled]="guardando()">
+      {{ guardando() ? 'Guardando…' : (editandoId() == null ? 'Crear clase' : 'Guardar cambios') }}
+    </button>
+    @if (editandoId() != null) {
+      <button type="button" class="secundario" (click)="cancelarEdicion()">Cancelar edición</button>
+    }
+  </form>
+
+  @if (profesores().length === 0) {
+    <p class="aviso">Todavía no hay ningún usuario con rol Profesor. Asciende a alguien desde "Clientes" para poder asignarlo a una clase.</p>
+  }
+
+  @if (mensaje()) {
+    <p class="aviso">{{ mensaje() }}</p>
+  }
+
+  <h2>Próximos 30 días</h2>
+
+  @if (cargando()) {
+    <p>Cargando…</p>
+  } @else if (clases().length === 0) {
+    <p>No hay clases programadas.</p>
+  } @else {
+    <table class="tabla">
+      <thead>
+        <tr>
+          <th>Fecha y hora</th>
+          <th>Duración</th>
+          <th>Profesores</th>
+          <th>Plazas</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (clase of clases(); track clase.id) {
+          <tr>
+            <td>{{ clase.fechaHora | date: 'EEE d MMM, HH:mm' }}</td>
+            <td>{{ clase.duracionMinutos }} min</td>
+            <td>{{ clase.profesores.length ? clase.profesores.map(p => p.nombre).join(', ') : '—' }}</td>
+            <td>{{ clase.plazasOcupadas }} / {{ clase.aforoMaximo }}</td>
+            <td>
+              <button type="button" class="secundario" (click)="editar(clase)">Editar</button>
+              <button type="button" class="peligro" (click)="eliminar(clase)">Eliminar</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

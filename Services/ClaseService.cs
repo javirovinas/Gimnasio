@@ -18,7 +18,7 @@ namespace Gimnasio.Services
 
         public async Task<IEnumerable<ClaseResumenDto>> ListarAsync(bool soloFuturas)
         {
-            var query = _context.Clases.Include(c => c.Reservas).AsQueryable();
+            var query = _context.Clases.Include(c => c.Reservas).Include(c => c.Profesores).AsQueryable();
             if (soloFuturas)
             {
                 var ahora = DateTime.Now;
@@ -30,21 +30,37 @@ namespace Gimnasio.Services
 
         public async Task<ClaseResumenDto?> ObtenerAsync(int id)
         {
-            var clase = await _context.Clases.Include(c => c.Reservas).FirstOrDefaultAsync(c => c.Id == id);
+            var clase = await _context.Clases
+                .Include(c => c.Reservas)
+                .Include(c => c.Profesores)
+                .FirstOrDefaultAsync(c => c.Id == id);
             return clase == null ? null : MapResumen(clase);
         }
 
-        public async Task<ClaseResumenDto> CrearAsync(CrearClaseDto dto)
+        public async Task<(bool Success, string Message, ClaseResumenDto? Clase)> CrearAsync(CrearClaseDto dto)
         {
-            var clase = new Clase { FechaHora = dto.FechaHora, AforoMaximo = dto.AforoMaximo };
+            var (success, message, profesores) = await ValidarProfesoresAsync(dto.ProfesorIds);
+            if (!success) return (false, message, null);
+
+            var clase = new Clase
+            {
+                FechaHora = dto.FechaHora,
+                AforoMaximo = dto.AforoMaximo,
+                DuracionMinutos = dto.DuracionMinutos,
+                Profesores = profesores
+            };
+
             _context.Clases.Add(clase);
             await _context.SaveChangesAsync();
-            return MapResumen(clase);
+            return (true, "Clase creada", MapResumen(clase));
         }
 
         public async Task<(bool Success, string Message)> ActualizarAsync(int id, ActualizarClaseDto dto)
         {
-            var clase = await _context.Clases.Include(c => c.Reservas).FirstOrDefaultAsync(c => c.Id == id);
+            var clase = await _context.Clases
+                .Include(c => c.Reservas)
+                .Include(c => c.Profesores)
+                .FirstOrDefaultAsync(c => c.Id == id);
             if (clase == null) return (false, "Clase no encontrada");
 
             int reservasActivas = clase.Reservas.Count(r => r.EstadoReserva == EstadoReserva.Activa);
@@ -55,6 +71,15 @@ namespace Gimnasio.Services
                 clase.AforoMaximo = nuevoAforo;
             }
             if (dto.FechaHora is DateTime nuevaFecha) clase.FechaHora = nuevaFecha;
+            if (dto.DuracionMinutos is int nuevaDuracion) clase.DuracionMinutos = nuevaDuracion;
+
+            if (dto.ProfesorIds != null)
+            {
+                var (success, message, profesores) = await ValidarProfesoresAsync(dto.ProfesorIds);
+                if (!success) return (false, message);
+                clase.Profesores.Clear();
+                foreach (var profesor in profesores) clase.Profesores.Add(profesor);
+            }
 
             await _context.SaveChangesAsync();
             return (true, "Clase actualizada");
@@ -72,6 +97,23 @@ namespace Gimnasio.Services
             return (true, "Clase eliminada");
         }
 
+        private async Task<(bool Success, string Message, List<Usuario> Profesores)> ValidarProfesoresAsync(List<int> profesorIds)
+        {
+            if (profesorIds.Count == 0)
+                return (false, "La clase necesita al menos un profesor asignado", []);
+
+            var idsUnicos = profesorIds.Distinct().ToList();
+            var usuarios = await _context.Usuarios.Where(u => idsUnicos.Contains(u.Id)).ToListAsync();
+
+            if (usuarios.Count != idsUnicos.Count)
+                return (false, "Alguno de los profesores indicados no existe", []);
+
+            if (usuarios.Any(u => u.Rol != Rol.Profesor))
+                return (false, "Alguno de los usuarios indicados no tiene rol de Profesor", []);
+
+            return (true, string.Empty, usuarios);
+        }
+
         private static ClaseResumenDto MapResumen(Clase clase)
         {
             int ocupadas = clase.Reservas.Count(r => r.EstadoReserva == EstadoReserva.Activa);
@@ -79,9 +121,11 @@ namespace Gimnasio.Services
             {
                 Id = clase.Id,
                 FechaHora = clase.FechaHora,
+                DuracionMinutos = clase.DuracionMinutos,
                 AforoMaximo = clase.AforoMaximo,
                 PlazasOcupadas = ocupadas,
-                PlazasDisponibles = clase.AforoMaximo - ocupadas
+                PlazasDisponibles = clase.AforoMaximo - ocupadas,
+                Profesores = clase.Profesores.Select(p => new ProfesorResumenDto { Id = p.Id, Nombre = p.Nombre }).ToList()
             };
         }
     }

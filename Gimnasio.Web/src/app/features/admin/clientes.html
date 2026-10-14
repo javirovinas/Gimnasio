@@ -1,0 +1,66 @@
+<div class="contenedor">
+  <h1>Clientes</h1>
+
+  @if (mensaje()) {
+    <p class="aviso">{{ mensaje() }}</p>
+  }
+
+  @if (!mostrarFormCrear) {
+    <button type="button" (click)="iniciarCreacion()">Crear cliente</button>
+  } @else {
+    <form class="formulario-en-linea" (ngSubmit)="crearCliente()">
+      <label>
+        Matrícula
+        <input type="text" name="matricula" [(ngModel)]="matricula" required />
+      </label>
+      <label>
+        Nombre
+        <input type="text" name="nombre" [(ngModel)]="nombre" required />
+      </label>
+      <label>
+        Teléfono
+        <input type="tel" name="telefono" [(ngModel)]="telefono" />
+      </label>
+      <label>
+        Email
+        <input type="email" name="email" [(ngModel)]="email" required />
+      </label>
+      <label>
+        Contraseña (mín. 8, el cliente podrá cambiarla luego)
+        <input type="password" name="password" [(ngModel)]="password" required minlength="8" />
+      </label>
+      <button type="submit" [disabled]="guardando()">{{ guardando() ? 'Creando…' : 'Crear' }}</button>
+      <button type="button" class="secundario" (click)="mostrarFormCrear = false">Cancelar</button>
+    </form>
+  }
+
+  @if (cargando()) {
+    <p>Cargando…</p>
+  } @else {
+    <table class="tabla">
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Email</th>
+          <th>Rol</th>
+          <th>Membresía</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (usuario of usuarios(); track usuario.id) {
+          <tr>
+            <td><a [routerLink]="['/gestion/clientes', usuario.id]">{{ usuario.nombre }}</a></td>
+            <td>{{ usuario.email }}</td>
+            <td>{{ usuario.rol }}</td>
+            <td>{{ usuario.tipoMembresia ?? '—' }}</td>
+            <td>
+              <button type="button" class="secundario" [routerLink]="['/gestion/clientes', usuario.id]">Ver</button>
+              <button type="button" class="peligro" (click)="eliminar(usuario)">Eliminar</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

@@ -70,6 +70,22 @@ public class ReservaServiceCancelacionTests
     }
 
     [Fact]
+    public async Task Cancelar_como_gestor_permite_cancelar_reserva_de_otro_usuario()
+    {
+        var (ctx, _, membresia) = await SembrarAsync(horasHastaClase: 48, creditosIniciales: 3);
+        await using var _ctx = ctx;
+        var sut = new ReservaService(ctx);
+
+        var (success, message) = await sut.CancelarReservaAsync(1, userId: 2, esGestor: true);
+
+        Assert.True(success);
+        Assert.Equal(EstadoReserva.Cancelada_A_Tiempo, ctx.Reservas.Single().EstadoReserva);
+        Assert.Equal(4, ctx.Membresias.Single().CreditosDisponibles);
+        _ = membresia;
+        _ = message;
+    }
+
+    [Fact]
     public async Task Cancelar_reserva_ya_cancelada_devuelve_error()
     {
         var (ctx, reserva, _) = await SembrarAsync(horasHastaClase: 48);

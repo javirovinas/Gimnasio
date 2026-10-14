@@ -1,0 +1,40 @@
+<div class="tarjeta-auth">
+  <h1>Crear cuenta</h1>
+
+  <form (ngSubmit)="enviar()">
+    <label>
+      Matrícula
+      <input type="text" name="matricula" [(ngModel)]="matricula" required />
+    </label>
+
+    <label>
+      Nombre
+      <input type="text" name="nombre" [(ngModel)]="nombre" required />
+    </label>
+
+    <label>
+      Teléfono (opcional)
+      <input type="tel" name="telefono" [(ngModel)]="telefono" />
+    </label>
+
+    <label>
+      Email
+      <input type="email" name="email" [(ngModel)]="email" required autocomplete="email" />
+    </label>
+
+    <label>
+      Contraseña (mín. 8 caracteres)
+      <input type="password" name="password" [(ngModel)]="password" required minlength="8" autocomplete="new-password" />
+    </label>
+
+    @if (error()) {
+      <p class="error">{{ error() }}</p>
+    }
+
+    <button type="submit" [disabled]="cargando()">
+      {{ cargando() ? 'Creando cuenta…' : 'Crear cuenta' }}
+    </button>
+  </form>
+
+  <p>¿Ya tienes cuenta? <a routerLink="/login">Inicia sesión</a></p>
+</div>

@@ -1,0 +1,47 @@
+<div class="contenedor">
+  <h1>Mis reservas</h1>
+
+  @if (mensaje()) {
+    <p class="aviso">{{ mensaje() }}</p>
+  }
+
+  @if (cargando()) {
+    <p>Cargando reservas…</p>
+  } @else if (reservas().length === 0) {
+    <p>Todavía no tienes reservas.</p>
+  } @else {
+    <table class="tabla">
+      <thead>
+        <tr>
+          <th>Clase</th>
+          <th>Reservada el</th>
+          <th>Crédito usado</th>
+          <th>Estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (reserva of reservas(); track reserva.id) {
+          <tr>
+            <td>{{ reserva.fechaClase | date: 'EEE d MMM, HH:mm' }}</td>
+            <td>{{ reserva.fechaReserva | date: 'd MMM, HH:mm' }}</td>
+            <td>{{ reserva.tipoCreditoUsado }}</td>
+            <td><span class="etiqueta-estado" [class]="claseEstado(reserva)">{{ reserva.estadoReserva }}</span></td>
+            <td>
+              @if (reserva.estadoReserva === 'Activa') {
+                <button
+                  type="button"
+                  class="peligro"
+                  [disabled]="cancelandoId() === reserva.id"
+                  (click)="cancelar(reserva)"
+                >
+                  {{ cancelandoId() === reserva.id ? 'Cancelando…' : 'Cancelar' }}
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

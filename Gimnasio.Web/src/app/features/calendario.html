@@ -1,0 +1,50 @@
+<div class="contenedor">
+  <h1>Calendario — próximos 14 días</h1>
+
+  @if (mensaje()) {
+    <p class="aviso">{{ mensaje() }}</p>
+  }
+
+  @if (cargando()) {
+    <p>Cargando clases…</p>
+  } @else if (clases().length === 0) {
+    <p>No hay clases programadas en este rango.</p>
+  } @else {
+    <table class="tabla">
+      <thead>
+        <tr>
+          <th>Fecha y hora</th>
+          <th>Duración</th>
+          <th>Profesor</th>
+          <th>Plazas</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (clase of clases(); track clase.id) {
+          <tr>
+            <td>{{ clase.fechaHora | date: 'EEE d MMM, HH:mm' }}</td>
+            <td>{{ clase.duracionMinutos }} min</td>
+            <td>{{ clase.profesores.length ? clase.profesores.map(p => p.nombre).join(', ') : '—' }}</td>
+            <td>{{ clase.plazasOcupadas }} / {{ clase.aforoMaximo }}</td>
+            <td>
+              <button
+                type="button"
+                [disabled]="clase.plazasDisponibles === 0 || reservandoId() === clase.id"
+                (click)="reservar(clase)"
+              >
+                @if (reservandoId() === clase.id) {
+                  Reservando…
+                } @else if (clase.plazasDisponibles === 0) {
+                  Llena
+                } @else {
+                  Reservar
+                }
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

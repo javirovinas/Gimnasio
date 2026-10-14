@@ -1,0 +1,166 @@
+<div class="contenedor">
+  <p><a routerLink="/gestion/clientes">← Volver a clientes</a></p>
+
+  @if (mensaje()) {
+    <p class="aviso">{{ mensaje() }}</p>
+  }
+
+  @if (perfil()) {
+    <h1>{{ perfil()!.nombre }}</h1>
+
+    <div class="tarjeta-perfil">
+      @if (!editandoPerfil) {
+        <p><strong>Matrícula:</strong> {{ perfil()!.matricula }}</p>
+        <p><strong>Email:</strong> {{ perfil()!.email }}</p>
+        <p><strong>Teléfono:</strong> {{ perfil()!.telefono ?? '—' }}</p>
+        <p><strong>Rol:</strong> {{ perfil()!.rol }}</p>
+
+        <button type="button" class="secundario" (click)="iniciarEdicionPerfil()">Editar datos</button>
+
+        @if (authService.rol() === 'Admin') {
+          <div class="acciones-rol">
+            @if (perfil()!.rol !== 'Socio') {
+              <button type="button" class="secundario" (click)="cambiarRol('Socio')">Quitar rol (dejar en Socio)</button>
+            }
+            @if (perfil()!.rol === 'Socio') {
+              <button type="button" class="secundario" (click)="cambiarRol('Profesor')">Ascender a Profesor</button>
+            }
+            @if (perfil()!.rol !== 'Admin') {
+              <button type="button" class="secundario" (click)="cambiarRol('Admin')">Ascender a Admin</button>
+            }
+          </div>
+        }
+
+        <button type="button" class="peligro" (click)="eliminarUsuario()">Eliminar perfil</button>
+      } @else {
+        <label>
+          Nombre
+          <input type="text" name="nombreEditado" [(ngModel)]="nombreEditado" />
+        </label>
+        <label>
+          Teléfono
+          <input type="tel" name="telefonoEditado" [(ngModel)]="telefonoEditado" />
+        </label>
+        <button type="button" (click)="guardarPerfil()">Guardar</button>
+        <button type="button" class="secundario" (click)="editandoPerfil = false">Cancelar</button>
+      }
+    </div>
+
+    <h2>Membresía</h2>
+    @if (membresia() && !mostrarFormMembresia) {
+      <div class="tarjeta-perfil">
+        <p><strong>Tipo:</strong> {{ membresia()!.nombreMembresia }}</p>
+        <p><strong>Ilimitada:</strong> {{ membresia()!.esIlimitada ? 'Sí' : 'No' }}</p>
+        @if (!membresia()!.esIlimitada) {
+          <p><strong>Créditos:</strong> {{ membresia()!.creditosDisponibles }} / {{ membresia()!.creditosTotalesPeriodo }}</p>
+        }
+        <p><strong>Periodo:</strong> {{ membresia()!.fechaInicioPeriodo | date: 'd MMM yyyy' }} – {{ membresia()!.fechaFinPeriodo | date: 'd MMM yyyy' }}</p>
+        <button type="button" class="secundario" (click)="iniciarEdicionMembresia()">Editar</button>
+        <button type="button" class="peligro" (click)="eliminarMembresia()">Eliminar membresía</button>
+      </div>
+    } @else if (!membresia() && !mostrarFormMembresia) {
+      <p>Sin membresía. <button type="button" class="secundario" (click)="iniciarCreacionMembresia()">Crear membresía</button></p>
+    } @else {
+      <form class="formulario-en-linea" (ngSubmit)="guardarMembresia()">
+        <label>
+          Tipo
+          <select name="nombreMembresia" [(ngModel)]="nombreMembresia">
+            <option value="MemBasic">Básica</option>
+            <option value="MemFit">Fit</option>
+            <option value="MemPro">Pro</option>
+            <option value="MemIntensivo">Intensiva</option>
+            <option value="MemIlimitada">Ilimitada</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" name="esIlimitada" [(ngModel)]="esIlimitada" /> Ilimitada
+        </label>
+        @if (!esIlimitada) {
+          <label>
+            Créditos del periodo
+            <input type="number" name="creditosTotalesPeriodo" [(ngModel)]="creditosTotalesPeriodo" min="1" />
+          </label>
+          @if (membresia()) {
+            <label>
+              Créditos disponibles ahora
+              <input type="number" name="creditosDisponibles" [(ngModel)]="creditosDisponibles" min="0" />
+            </label>
+          }
+        }
+        <label>
+          Inicio
+          <input type="date" name="fechaInicioPeriodo" [(ngModel)]="fechaInicioPeriodo" required />
+        </label>
+        <label>
+          Fin
+          <input type="date" name="fechaFinPeriodo" [(ngModel)]="fechaFinPeriodo" required />
+        </label>
+        <button type="submit">{{ membresia() ? 'Guardar cambios' : 'Crear' }}</button>
+        <button type="button" class="secundario" (click)="mostrarFormMembresia = false">Cancelar</button>
+      </form>
+    }
+
+    <h2>Bonos</h2>
+    @if (bonos().length > 0) {
+      <table class="tabla">
+        <thead>
+          <tr><th>Sesiones disponibles</th><th>Caduca</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (bono of bonos(); track bono.id) {
+            <tr>
+              <td>{{ bono.sesionesDisponibles }}</td>
+              <td>{{ bono.fechaCaducidad | date: 'd MMM yyyy' }}</td>
+              <td><button type="button" class="peligro" (click)="eliminarBono(bono)">Eliminar</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p>Sin bonos.</p>
+    }
+
+    @if (!mostrarFormBono) {
+      <button type="button" class="secundario" (click)="mostrarFormBono = true">Añadir bono</button>
+    } @else {
+      <form class="formulario-en-linea" (ngSubmit)="crearBono()">
+        <label>
+          Sesiones
+          <input type="number" name="sesionesDisponibles" [(ngModel)]="sesionesDisponibles" min="1" />
+        </label>
+        <label>
+          Caduca
+          <input type="date" name="fechaCaducidadBono" [(ngModel)]="fechaCaducidadBono" required />
+        </label>
+        <button type="submit">Crear</button>
+        <button type="button" class="secundario" (click)="mostrarFormBono = false">Cancelar</button>
+      </form>
+    }
+
+    <h2>Reservas</h2>
+    @if (cargando()) {
+      <p>Cargando…</p>
+    } @else if (reservas().length === 0) {
+      <p>Sin reservas.</p>
+    } @else {
+      <table class="tabla">
+        <thead>
+          <tr><th>Clase</th><th>Estado</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (reserva of reservas(); track reserva.id) {
+            <tr>
+              <td>{{ reserva.fechaClase | date: 'EEE d MMM, HH:mm' }}</td>
+              <td>{{ reserva.estadoReserva }}</td>
+              <td>
+                @if (reserva.estadoReserva === 'Activa') {
+                  <button type="button" class="peligro" (click)="cancelarReserva(reserva)">Cancelar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</div>

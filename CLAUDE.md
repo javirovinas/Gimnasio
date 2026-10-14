@@ -5,10 +5,11 @@ Guía para trabajar en este repositorio. Está en español porque el dominio y e
 ## Qué es
 
 API REST en **ASP.NET Core (net10.0)** para gestionar un gimnasio: reservas de clases, aforos,
-membresías y bonos. Persistencia en **PostgreSQL** con **EF Core (Npgsql)**. Autenticación
-**JWT** con refresh tokens rotativos (hash de contraseñas PBKDF2). Tareas programadas con
-**Coravel**. **Swagger** solo en Development. Tests con **xUnit**: unitarios con EF Core
-InMemory y de integración con **Testcontainers** (Postgres real) en `Gimnasio.Tests/`.
+membresías, bonos, clientes y profesores. Persistencia en **PostgreSQL** con **EF Core (Npgsql)**.
+Autenticación **JWT** con refresh tokens rotativos (hash de contraseñas PBKDF2). Tareas
+programadas con **Coravel**. **Swagger** solo en Development. Tests con **xUnit**: unitarios con
+EF Core InMemory y de integración con **Testcontainers** (Postgres real) en `Gimnasio.Tests/`.
+Cliente web en **Angular** (`Gimnasio.Web/`, ver sección propia más abajo).
 
 ## Comandos
 
@@ -52,16 +53,17 @@ Los servicios se registran en `Program.cs` con `AddScoped` (`IJwtTokenService` e
 | Carpeta | Contenido |
 |---|---|
 | `Models/` | Entidades EF (`BaseEntity` da el `Id`). `Usuario` tiene `PasswordHash` con `[JsonIgnore]`, `Rol` y la colección `RefreshTokens`. |
-| `Enums/` | `EstadoReserva`, `TipoCreditoUsado` (incluye `Ninguno`), `NombreMembresia` (con `[Description]`), `Rol` (`Socio`/`Admin`). |
+| `Enums/` | `EstadoReserva`, `TipoCreditoUsado` (incluye `Ninguno`), `NombreMembresia` (con `[Description]`), `Rol` (`Socio`/`Profesor`/`Admin`) + `RolesGestion.AdminOProfesor`. |
 | `Auth/` | `PasswordHasher` (PBKDF2), `JwtTokenService` (mete el claim `ClaimTypes.Role`), `JwtSettings`, `RefreshTokenGenerator` (token crudo + hash SHA-256). |
-| `Extensions/` | `EnumExtensions.GetDescription()` (solo para mostrar); `ClaimsPrincipalExtensions.GetUsuarioId()` lee el claim `sub`; `.EsPropioOAdmin(usuarioId)` para rutas `/usuario/{usuarioId}`. |
-| `DbContext/` | `GimnasioDbContext`. Enums de negocio → `HasConversion<string>()`. Todas las fechas → `timestamp without time zone` (convención en `ConfigureConventions`). Índices únicos en `Usuario.Email`, `Matricula` y `RefreshToken.TokenHash`. |
-| `Services/` | `AuthService`, `ReservaService`, `UsuarioService`, `ClaseService`, `MembresiaService`, `BonoService`. Los tres últimos devuelven DTOs de resumen, nunca la entidad EF. |
-| `Controllers/` | `AuthController` (`[AllowAnonymous]`); el resto `[Authorize]`, con `[Authorize(Roles = nameof(Rol.Admin))]` por acción en las operaciones de gestión. |
+| `Extensions/` | `EnumExtensions.GetDescription()` (solo para mostrar); `ClaimsPrincipalExtensions.GetUsuarioId()` lee el claim `sub`; `.EsPropioOGestor(usuarioId)` para rutas `/usuario/{usuarioId}` (Admin, Profesor o el propio dueño). |
+| `DbContext/` | `GimnasioDbContext`. Enums de negocio → `HasConversion<string>()`. Todas las fechas → `timestamp without time zone` (convención en `ConfigureConventions`). Índices únicos en `Usuario.Email`, `Matricula` y `RefreshToken.TokenHash`. Many-to-many `Clase.Profesores`↔`Usuario.ClasesComoProfesor` vía tabla `ClaseProfesor`. |
+| `Services/` | `AuthService`, `ReservaService`, `UsuarioService`, `ClaseService`, `MembresiaService`, `BonoService`. Los cuatro últimos devuelven DTOs de resumen, nunca la entidad EF. |
+| `Controllers/` | `AuthController` (`[AllowAnonymous]`); el resto `[Authorize]`, con `[Authorize(Roles = RolesGestion.AdminOProfesor)]` en las operaciones de gestión y `[Authorize(Roles = nameof(Rol.Admin))]` solo en `PUT /api/usuarios/{id}/rol`. |
 | `Tasks/` | `AperturaCalendarioTask` (Coravel): crea las clases de la semana siguiente. Viernes 00:00. |
 | `Dtos/` | Un archivo por entidad; DTOs de request con data annotations y DTOs de respuesta (`*ResumenDto`) separados de los de alta/edición. |
-| `Migrations/` | `Initial`, `AgregarTablaUsuarios`, `RefactorPersistenciaYAuth`, `AgregarRolUsuario`, `AgregarRefreshTokens`. |
+| `Migrations/` | `Initial`, `AgregarTablaUsuarios`, `RefactorPersistenciaYAuth`, `AgregarRolUsuario`, `AgregarRefreshTokens`, `AgregarProfesoresYDuracionClase`. |
 | `Gimnasio.Tests/Integration/` | `PostgresFixture` (Testcontainers) + `CrearReservaIntegrationTests`: la única cobertura real del `FOR UPDATE`. |
+| `Gimnasio.Web/` | SPA Angular (standalone, sin NgModules). No está en `Gimnasio.slnx` (Angular no es proyecto MSBuild); vive como carpeta hermana en el mismo repo. Ver sección "Frontend" más abajo. |
 
 ### Modelo de dominio
 
@@ -69,21 +71,33 @@ Los servicios se registran en `Program.cs` con `AddScoped` (`IJwtTokenService` e
 - **Membresia**: `EsIlimitada`, `NombreMembresia`, créditos y fechas por periodo. Único campo de
   créditos que cuenta (`Usuario.CreditosDisponibles` se eliminó).
 - **Bono**: paquete de sesiones con caducidad.
-- **Clase**: `FechaHora`, `AforoMaximo`, N **Reserva**.
+- **Clase**: `FechaHora`, `DuracionMinutos` (60 por defecto), `AforoMaximo`, N **Reserva**,
+  N—N **Usuario** (`Profesores`, tabla puente `ClaseProfesor`; sin restricción de rol a nivel de
+  BD, se valida en `ClaseService` que cada id exista y tenga `Rol.Profesor`).
 - **Reserva**: `EstadoReserva` y `TipoCreditoUsado` son **enums** persistidos como texto (`varchar(32)`).
 
 ### Roles y autorización
 
-- `Usuario.Rol` (`Socio` por defecto, `Admin`). El **primer usuario registrado en una BD
-  vacía se vuelve `Admin` automáticamente** (`AuthService.RegistrarAsync`, lee
-  `_context.Usuarios.AnyAsync()` antes de insertar); el resto queda `Socio`. No hay
-  invitación ni promoción vía API — para un segundo admin hay que tocar la BD a mano.
-- El JWT lleva el rol en el claim estándar `ClaimTypes.Role`, así que
-  `[Authorize(Roles = nameof(Rol.Admin))]` y `User.IsInRole(...)` funcionan sin configurar
-  `RoleClaimType`.
-- **Admin**: crear/editar/borrar `Clases`, `Membresias`, `Bonos`; listar/ver cualquier
-  `Usuario`. **Socio**: solo sus propias reservas/perfil; `GET .../usuario/{usuarioId}`
-  (membresías, bonos) exige `User.EsPropioOAdmin(usuarioId)` o devuelve 403.
+- `Usuario.Rol`: `Socio` (por defecto), `Profesor`, `Admin`. El **primer usuario registrado en
+  una BD vacía se vuelve `Admin` automáticamente** (`AuthService.RegistrarAsync`, lee
+  `_context.Usuarios.AnyAsync()` antes de insertar); el resto queda `Socio`. No hay registro
+  directo como Profesor: se promociona a alguien ya registrado vía `PUT /api/usuarios/{id}/rol`.
+- El JWT lleva el rol en el claim estándar `ClaimTypes.Role`, así que `[Authorize(Roles=...)]`
+  y `User.IsInRole(...)` funcionan sin configurar `RoleClaimType`. `Enums.RolesGestion.AdminOProfesor`
+  = `"Admin,Profesor"` (coma = OR lógico en `[Authorize(Roles=...)]`), para no repetir la
+  combinación por todos los controllers.
+- **Admin y Profesor** (equivalentes salvo lo indicado): crear/editar/borrar `Clases`,
+  `Membresias`, `Bonos`; listar/ver/borrar cualquier `Usuario`; ver y cancelar las reservas de
+  cualquier socio (`GET /api/reservas/usuario/{usuarioId}`, `CancelarReservaAsync(..., esGestor:
+  true)` que se salta la comprobación de propiedad). `GET .../usuario/{usuarioId}` (membresías,
+  bonos) exige `User.EsPropioOGestor(usuarioId)` (Admin, Profesor o el propio dueño) o 403.
+- **Solo Admin**: cambiar el rol de cualquier usuario (`PUT /api/usuarios/{id}/rol`). Ascender o
+  revocar Profesor/Admin es una acción más sensible que "gestionar clientes" y no se delega.
+- **Borrado de perfiles protegido**: ni Admin ni Profesor pueden borrar un perfil cuyo `Rol` sea
+  `Profesor` o `Admin` — hay que revocarle el rol a `Socio` primero (`UsuarioService.EliminarAsync`).
+  Esta misma regla protege también el autoborrado (`DELETE /api/usuarios/me`).
+  `CambiarRolAsync` además bloquea quitarle el rol **al último Admin** (`"No puedes quitar el
+  rol al último administrador"`), para no dejar la aplicación sin ningún admin.
 - La migración `AgregarRolUsuario` hace *backfill*: al usuario de menor `Id` existente lo
   pone `Admin` (coherente con la regla de arranque), al resto `Socio`.
 
@@ -108,6 +122,46 @@ Los servicios se registran en `Program.cs` con `AddScoped` (`IJwtTokenService` e
   aforo → sin duplicada → resuelve crédito: ilimitada (máx. 1 clase/día) › créditos de membresía › bono.
 - **Cancelar reserva**: solo la propia (`userId` del token). ≥8 h → `Cancelada_A_Tiempo` + crédito;
   30 min–8 h → `Cancelada_Tarde` + crédito; <30 min → `Penalizada`, pierde el crédito.
+
+## Frontend (`Gimnasio.Web/`)
+
+SPA Angular (standalone components, sin NgModules), creada con `ng new` (Angular 22). No está en
+`Gimnasio.slnx`; se arranca aparte.
+
+```bash
+cd Gimnasio.Web
+npx ng serve            # http://localhost:4200
+npx ng build             # comprobar que compila sin tocar el navegador
+```
+
+- `environments/environment.ts` → `apiUrl: 'https://localhost:7050/api'`. Para que el navegador
+  acepte la llamada: **certificado de desarrollo confiado** (`dotnet dev-certs https --trust`;
+  en Firefox, además, activar `security.enterprise_roots.enabled` en `about:config`, porque
+  Firefox no usa el almacén de certificados de Windows) y **CORS en la API** (`Program.cs`,
+  política `ClienteWeb`, orígenes en `Cors:AllowedOrigins` de `appsettings.Development.json`).
+- `core/services/auth.service.ts`: guarda `token`/`refreshToken` en `localStorage`, decodifica
+  el claim de rol del JWT para los guards (sin verificar firma — el navegador ya confía en lo
+  que él mismo guardó al hacer login). `core/interceptors/auth.interceptor.ts`: añade
+  `Authorization: Bearer`, y en un 401 refresca una vez y repite la petición; si el refresco
+  también falla, limpia sesión y manda a `/login`.
+- `core/utils/fecha.util.ts` → `fechaLocalIso()`: **nunca usar `Date.toISOString()`** para mandar
+  fechas a la API. La API no gestiona zonas horarias (todo es `timestamp without time zone`);
+  `toISOString()` convierte a UTC y desplaza la hora según el huso del navegador, lo que además
+  provoca un 500 (`Cannot write DateTime with Kind=Utc...`) si Npgsql detecta el Kind. Siempre
+  mandar hora de pared local con `fechaLocalIso()`.
+- Rutas protegidas: `authGuard` (autenticado) y `gestorGuard` (Admin o Profesor) en
+  `core/guards/auth.guard.ts`. `/gestion/clases`, `/gestion/clientes` y `/gestion/clientes/:id`
+  usan `gestorGuard`; dentro de la página de cliente, los botones de cambio de rol solo se
+  muestran si `authService.rol() === 'Admin'`.
+- Páginas (`features/`): `auth/login`, `auth/registro`, `calendario` (ver clases + reservar),
+  `mis-reservas` (cancelar propias), `perfil` (ver/editar propio), `admin/clases` (CRUD de
+  clases con duración y profesores), `admin/clientes` (listado + alta de cliente) y
+  `admin/cliente-detalle` (perfil propio editable, membresía con crear/editar/borrar, bonos,
+  reservas, borrar perfil y cambiar rol — pensada para Admin/Profesor).
+- No hay tests de frontend ni se ha podido probar en un navegador real desde esta sesión (sin
+  herramienta de automatización de navegador disponible); lo verificado aquí es que compila
+  (`ng build`) y que la API responde lo que el cliente espera (vía `curl`). Pruébalo tú en el
+  navegador antes de dar nada por definitivo.
 
 ## Convenciones
 
@@ -188,12 +242,50 @@ Orden aproximado de prioridad. Ver el detalle en el historial de la conversació
   nota en "Comandos".
 - Total: **26 tests** (21 unitarios + 5 de integración).
 
+### 2026-10-14 (misma sesión) — Rol Profesor, clases con profesores/duración, gestión de clientes
+Petición directa del usuario (no backlog), ver detalle en "Roles y autorización" y "Modelo de
+dominio" arriba:
+- Nuevo rol `Profesor`. Equivalente a `Admin` para gestionar `Clases`, `Membresias`, `Bonos`,
+  `Usuarios` (listar/ver/borrar) y `Reservas` (ver/cancelar cualquiera). Solo `Admin` puede
+  cambiar roles (`PUT /api/usuarios/{id}/rol`).
+- `Clase` ahora tiene `DuracionMinutos` (60 por defecto) y una lista de `Profesores`
+  (N—N con `Usuario`, validados como `Rol.Profesor` al crear/editar la clase; falla si la lista
+  está vacía, si algún id no existe o si alguno no es Profesor).
+- Borrado de perfiles protegido: no se puede borrar un `Profesor` ni un `Admin` sin revocarle
+  antes el rol a `Socio` (misma regla para quien sea que intente borrar, y también para el
+  autoborrado). No se puede quitar el rol al último `Admin`.
+- Migración `AgregarProfesoresYDuracionClase` (columna + tabla puente `ClaseProfesor`).
+  12 tests nuevos (`ClaseServiceTests`, `UsuarioServiceTests`, un caso de `esGestor` en
+  `ReservaServiceCancelacionTests`). Total: **38 tests**.
+- Frontend: `Gimnasio.Web` ganó `/gestion/clases` (crear/editar/borrar con duración y selector
+  múltiple de profesores) y `/gestion/clientes` + `/gestion/clientes/:id` (listar, ver perfil,
+  membresía, bonos y reservas de un cliente, borrar, y cambiar rol si eres Admin). Guard
+  `gestorGuard` (Admin o Profesor) sustituye a `adminGuard` en esas rutas.
+
+### 2026-10-14 (misma sesión) — Editar membresía y crear/editar clientes desde la web
+- `Gimnasio.Web`: la tarjeta de membresía en `/gestion/clientes/:id` tiene ahora un botón
+  "Editar" (reutiliza el formulario de creación, precargado; llama a `PUT /api/membresias/{id}`
+  en vez de `POST`), con un campo adicional para ajustar `creditosDisponibles` por separado de
+  `creditosTotalesPeriodo`.
+- **Crear cliente desde "Clientes"**: nuevo botón que da de alta un socio (matrícula, nombre,
+  teléfono, email, contraseña) reutilizando `POST /api/auth/registro` (sigue `[AllowAnonymous]`,
+  no hace falta endpoint nuevo). **Importante**: `UsuariosService.crearCliente()` descarta el
+  `{ token, refreshToken }` que devuelve esa llamada — si se guardara en `localStorage` se
+  pisaría la sesión del Admin/Profesor que está creando el cliente.
+- **Editar perfil de otro usuario**: nuevo `PUT /api/usuarios/{id}` (Admin/Profesor) que reutiliza
+  `UsuarioService.ActualizarPerfilAsync` (ya aceptaba cualquier `usuarioId`, solo faltaba una
+  ruta no restringida a "me"). Mismo alcance que la autoedición: `nombre`/`telefono`; matrícula
+  y email no son editables desde aquí.
+- Verificado que la invariante "siempre hay al menos un Admin" (bloqueo en `CambiarRolAsync`)
+  sigue intacta: ninguno de estos cambios toca `Rol` ni borra usuarios.
+
 ## Pendiente real (no eran bugs)
 
-- **Invitar/promover un segundo admin** sin editar la BD a mano.
 - **Manejo de zona horaria** si el negocio deja de ser mono-sede (descartado explícitamente
   por ahora, sin necesidad de negocio).
 - **Detección de reuso de refresh tokens robados**: hoy solo se rechaza la llamada que
   reutiliza un token ya rotado; no se revocan en cascada las demás sesiones del usuario.
 - El `ALTER COLUMN` de `NombreMembresia` int→texto en `RefactorPersistenciaYAuth` no convierte
   datos preexistentes (asume BD vacía).
+- Crear cliente desde la web no permite fijar matrícula duplicada ni generar contraseña
+  aleatoria: el Admin/Profesor tiene que inventarse y comunicar la contraseña a mano.

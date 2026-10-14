@@ -1,0 +1,17 @@
+@if (authService.autenticado()) {
+  <nav class="nav-app">
+    <div class="contenedor nav-app__contenido">
+      <span class="nav-app__marca">Gimnasio</span>
+      <a routerLink="/calendario" routerLinkActive="activo">Calendario</a>
+      <a routerLink="/mis-reservas" routerLinkActive="activo">Mis reservas</a>
+      <a routerLink="/perfil" routerLinkActive="activo">Perfil</a>
+      @if (authService.rol() === 'Admin' || authService.rol() === 'Profesor') {
+        <a routerLink="/gestion/clases" routerLinkActive="activo">Gestión · Clases</a>
+        <a routerLink="/gestion/clientes" routerLinkActive="activo">Gestión · Clientes</a>
+      }
+      <button type="button" class="secundario nav-app__salir" (click)="cerrarSesion()">Cerrar sesión</button>
+    </div>
+  </nav>
+}
+
+<router-outlet />
