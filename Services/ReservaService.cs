@@ -140,13 +140,26 @@ namespace Gimnasio.Services
             }
         }
 
-        public async Task<IEnumerable<Clase>> ObtenerClasesPorRangoAsync(DateTime fechaInicio, DateTime fechaFinal)
+        public async Task<IEnumerable<ClaseResumenDto>> ObtenerClasesPorRangoAsync(DateTime fechaInicio, DateTime fechaFinal)
         {
-            return await _context.Clases
+            var clases = await _context.Clases
                 .Include(c => c.Reservas)
                 .Where(c => c.FechaHora >= fechaInicio && c.FechaHora <= fechaFinal)
                 .OrderBy(c => c.FechaHora)
                 .ToListAsync();
+
+            return clases.Select(c =>
+            {
+                int ocupadas = c.Reservas.Count(r => r.EstadoReserva == EstadoReserva.Activa);
+                return new ClaseResumenDto
+                {
+                    Id = c.Id,
+                    FechaHora = c.FechaHora,
+                    AforoMaximo = c.AforoMaximo,
+                    PlazasOcupadas = ocupadas,
+                    PlazasDisponibles = c.AforoMaximo - ocupadas
+                };
+            });
         }
 
         public async Task<IEnumerable<ReservaResumenDto>> ObtenerReservasUsuarioAsync(int userId)

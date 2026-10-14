@@ -14,4 +14,12 @@ namespace Gimnasio.Dtos
         [Range(0, 500)] public int? SesionesDisponibles { get; set; }
         public DateTime? FechaCaducidad { get; set; }
     }
+
+    public class BonoResumenDto
+    {
+        public int Id { get; set; }
+        public int UsuarioId { get; set; }
+        public int SesionesDisponibles { get; set; }
+        public DateTime FechaCaducidad { get; set; }
+    }
 }

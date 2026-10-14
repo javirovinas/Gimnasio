@@ -1,4 +1,5 @@
 using Gimnasio.Dtos;
+using Gimnasio.Enums;
 using Gimnasio.Extensions;
 using Gimnasio.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -51,12 +52,14 @@ namespace Gimnasio.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Listar()
         {
             return Ok(await _usuarioService.ListarAsync());
         }
 
         [HttpGet("{id:int}")]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Obtener(int id)
         {
             var perfil = await _usuarioService.GetPerfilUsuarioAsync(id);

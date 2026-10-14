@@ -15,13 +15,20 @@ namespace Gimnasio.Services
             _context = context;
         }
 
-        public async Task<IEnumerable<Bono>> ListarPorUsuarioAsync(int usuarioId) =>
+        public async Task<IEnumerable<BonoResumenDto>> ListarPorUsuarioAsync(int usuarioId) =>
             await _context.Bonos
                 .Where(b => b.UsuarioId == usuarioId)
                 .OrderByDescending(b => b.FechaCaducidad)
+                .Select(b => new BonoResumenDto
+                {
+                    Id = b.Id,
+                    UsuarioId = b.UsuarioId,
+                    SesionesDisponibles = b.SesionesDisponibles,
+                    FechaCaducidad = b.FechaCaducidad
+                })
                 .ToListAsync();
 
-        public async Task<(bool Success, string Message, Bono? Bono)> CrearAsync(CrearBonoDto dto)
+        public async Task<(bool Success, string Message, BonoResumenDto? Bono)> CrearAsync(CrearBonoDto dto)
         {
             if (!await _context.Usuarios.AnyAsync(u => u.Id == dto.UsuarioId))
                 return (false, "Usuario no encontrado", null);
@@ -35,7 +42,14 @@ namespace Gimnasio.Services
 
             _context.Bonos.Add(bono);
             await _context.SaveChangesAsync();
-            return (true, "Bono creado", bono);
+
+            return (true, "Bono creado", new BonoResumenDto
+            {
+                Id = bono.Id,
+                UsuarioId = bono.UsuarioId,
+                SesionesDisponibles = bono.SesionesDisponibles,
+                FechaCaducidad = bono.FechaCaducidad
+            });
         }
 
         public async Task<(bool Success, string Message)> ActualizarAsync(int id, ActualizarBonoDto dto)

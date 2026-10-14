@@ -63,6 +63,7 @@ namespace Gimnasio.Services
             Nombre = usuario.Nombre,
             Telefono = usuario.Telefono,
             Email = usuario.Email,
+            Rol = usuario.Rol.ToString(),
             TipoMembresia = usuario.Membresia?.NombreMembresia.GetDescription(),
             CreditosDisponibles = usuario.Membresia?.CreditosDisponibles ?? 0,
             VencimientoMembresia = usuario.Membresia?.FechaFinPeriodo

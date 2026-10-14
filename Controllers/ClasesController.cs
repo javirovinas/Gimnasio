@@ -27,31 +27,32 @@ namespace Gimnasio.Controllers
                 return BadRequest(new { mensaje = "El rango de fechas no es válido" });
 
             var clases = await _reservaService.ObtenerClasesPorRangoAsync(rango.FechaInicio, rango.FechaFin);
-            return Ok(clases.Select(ProyectarConAforo));
+            return Ok(clases);
         }
 
         [HttpGet]
         public async Task<IActionResult> Listar([FromQuery] bool soloFuturas = true)
         {
-            var clases = await _claseService.ListarAsync(soloFuturas);
-            return Ok(clases.Select(ProyectarConAforo));
+            return Ok(await _claseService.ListarAsync(soloFuturas));
         }
 
         [HttpGet("{id:int}")]
         public async Task<IActionResult> Obtener(int id)
         {
             var clase = await _claseService.ObtenerAsync(id);
-            return clase == null ? NotFound() : Ok(ProyectarConAforo(clase));
+            return clase == null ? NotFound() : Ok(clase);
         }
 
         [HttpPost]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Crear([FromBody] CrearClaseDto dto)
         {
             var clase = await _claseService.CrearAsync(dto);
-            return CreatedAtAction(nameof(Obtener), new { id = clase.Id }, ProyectarConAforo(clase));
+            return CreatedAtAction(nameof(Obtener), new { id = clase.Id }, clase);
         }
 
         [HttpPut("{id:int}")]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarClaseDto dto)
         {
             var (success, message) = await _claseService.ActualizarAsync(id, dto);
@@ -60,24 +61,12 @@ namespace Gimnasio.Controllers
         }
 
         [HttpDelete("{id:int}")]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Eliminar(int id)
         {
             var (success, message) = await _claseService.EliminarAsync(id);
             if (!success) return BadRequest(new { mensaje = message });
             return Ok(new { mensaje = message });
-        }
-
-        private static object ProyectarConAforo(Models.Clase c)
-        {
-            int ocupadas = c.Reservas.Count(r => r.EstadoReserva == EstadoReserva.Activa);
-            return new
-            {
-                c.Id,
-                c.FechaHora,
-                c.AforoMaximo,
-                PlazasOcupadas = ocupadas,
-                PlazasDisponibles = c.AforoMaximo - ocupadas
-            };
         }
     }
 }

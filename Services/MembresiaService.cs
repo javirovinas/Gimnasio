@@ -15,10 +15,13 @@ namespace Gimnasio.Services
             _context = context;
         }
 
-        public async Task<Membresia?> ObtenerPorUsuarioAsync(int usuarioId) =>
-            await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == usuarioId);
+        public async Task<MembresiaResumenDto?> ObtenerPorUsuarioAsync(int usuarioId)
+        {
+            var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == usuarioId);
+            return membresia == null ? null : MapResumen(membresia);
+        }
 
-        public async Task<(bool Success, string Message, Membresia? Membresia)> CrearAsync(CrearMembresiaDto dto)
+        public async Task<(bool Success, string Message, MembresiaResumenDto? Membresia)> CrearAsync(CrearMembresiaDto dto)
         {
             if (!await _context.Usuarios.AnyAsync(u => u.Id == dto.UsuarioId))
                 return (false, "Usuario no encontrado", null);
@@ -42,7 +45,7 @@ namespace Gimnasio.Services
 
             _context.Membresias.Add(membresia);
             await _context.SaveChangesAsync();
-            return (true, "Membresía creada", membresia);
+            return (true, "Membresía creada", MapResumen(membresia));
         }
 
         public async Task<(bool Success, string Message)> ActualizarAsync(int id, ActualizarMembresiaDto dto)
@@ -73,5 +76,17 @@ namespace Gimnasio.Services
             await _context.SaveChangesAsync();
             return (true, "Membresía eliminada");
         }
+
+        private static MembresiaResumenDto MapResumen(Membresia m) => new()
+        {
+            Id = m.Id,
+            UsuarioId = m.UsuarioId,
+            EsIlimitada = m.EsIlimitada,
+            NombreMembresia = m.NombreMembresia,
+            CreditosTotalesPeriodo = m.CreditosTotalesPeriodo,
+            CreditosDisponibles = m.CreditosDisponibles,
+            FechaInicioPeriodo = m.FechaInicioPeriodo,
+            FechaFinPeriodo = m.FechaFinPeriodo
+        };
     }
 }

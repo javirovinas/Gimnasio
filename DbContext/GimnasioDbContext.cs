@@ -12,6 +12,7 @@ public class GimnasioDbContext : DbContext
     public DbSet<Bono> Bonos => Set<Bono>();
     public DbSet<Reserva> Reservas => Set<Reserva>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -41,6 +42,11 @@ public class GimnasioDbContext : DbContext
             .HasConversion<string>()
             .HasMaxLength(32);
 
+        modelBuilder.Entity<Usuario>()
+            .Property(u => u.Rol)
+            .HasConversion<string>()
+            .HasMaxLength(16);
+
         // Un usuario tiene como mucho una membresía.
         modelBuilder.Entity<Usuario>()
             .HasOne(u => u.Membresia)
@@ -56,6 +62,15 @@ public class GimnasioDbContext : DbContext
             .HasMany(u => u.Reservas)
             .WithOne(r => r.Usuario)
             .HasForeignKey(r => r.UsuarioId);
+
+        modelBuilder.Entity<Usuario>()
+            .HasMany(u => u.RefreshTokens)
+            .WithOne(rt => rt.Usuario)
+            .HasForeignKey(rt => rt.UsuarioId);
+
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(rt => rt.TokenHash)
+            .IsUnique();
 
         modelBuilder.Entity<Usuario>()
             .HasIndex(u => u.Email)

@@ -22,4 +22,16 @@ namespace Gimnasio.Dtos
         public DateTime? FechaInicioPeriodo { get; set; }
         public DateTime? FechaFinPeriodo { get; set; }
     }
+
+    public class MembresiaResumenDto
+    {
+        public int Id { get; set; }
+        public int UsuarioId { get; set; }
+        public bool EsIlimitada { get; set; }
+        public NombreMembresia NombreMembresia { get; set; }
+        public int? CreditosTotalesPeriodo { get; set; }
+        public int? CreditosDisponibles { get; set; }
+        public DateTime FechaInicioPeriodo { get; set; }
+        public DateTime FechaFinPeriodo { get; set; }
+    }
 }

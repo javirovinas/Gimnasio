@@ -26,7 +26,8 @@ namespace Gimnasio.Auth
                 new Claim(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, usuario.Email),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim("nombre", usuario.Nombre)
+                new Claim("nombre", usuario.Nombre),
+                new Claim(ClaimTypes.Role, usuario.Rol.ToString())
             };
 
             var credenciales = new SigningCredentials(

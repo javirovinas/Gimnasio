@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Gimnasio.Enums;
 
 namespace Gimnasio.Models
 {
@@ -8,6 +9,7 @@ namespace Gimnasio.Models
         public required string Nombre { get; set; }
         public string? Telefono { get; set; }
         public required string Email { get; set; }
+        public Rol Rol { get; set; } = Rol.Socio;
 
         // No es 'required' a propósito: una propiedad required no puede llevar [JsonIgnore].
         // La fija siempre AuthService al registrar y EF al materializar.
@@ -17,5 +19,8 @@ namespace Gimnasio.Models
         public Membresia? Membresia { get; set; }
         public ICollection<Reserva> Reservas { get; set; } = new List<Reserva>();
         public ICollection<Bono> Bonos { get; set; } = new List<Bono>();
+
+        [JsonIgnore]
+        public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     }
 }

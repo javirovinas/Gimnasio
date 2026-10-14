@@ -43,7 +43,7 @@ namespace Gimnasio.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("Bonos");
+                    b.ToTable("Bonos", (string)null);
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Clase", b =>
@@ -62,7 +62,7 @@ namespace Gimnasio.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Clases");
+                    b.ToTable("Clases", (string)null);
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Membresia", b =>
@@ -101,7 +101,41 @@ namespace Gimnasio.Migrations
                     b.HasIndex("UsuarioId")
                         .IsUnique();
 
-                    b.ToTable("Membresias");
+                    b.ToTable("Membresias", (string)null);
+                });
+
+            modelBuilder.Entity("Gimnasio.Models.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime>("FechaExpiracion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("FechaRevocacion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("RefreshTokens", (string)null);
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Reserva", b =>
@@ -137,7 +171,7 @@ namespace Gimnasio.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("Reservas");
+                    b.ToTable("Reservas", (string)null);
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Usuario", b =>
@@ -164,6 +198,11 @@ namespace Gimnasio.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("Telefono")
                         .HasColumnType("text");
 
@@ -175,7 +214,7 @@ namespace Gimnasio.Migrations
                     b.HasIndex("Matricula")
                         .IsUnique();
 
-                    b.ToTable("Usuarios");
+                    b.ToTable("Usuarios", (string)null);
                 });
 
             modelBuilder.Entity("Gimnasio.Models.Bono", b =>
@@ -194,6 +233,17 @@ namespace Gimnasio.Migrations
                     b.HasOne("Gimnasio.Models.Usuario", "Usuario")
                         .WithOne("Membresia")
                         .HasForeignKey("Gimnasio.Models.Membresia", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Gimnasio.Models.RefreshToken", b =>
+                {
+                    b.HasOne("Gimnasio.Models.Usuario", "Usuario")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -229,6 +279,8 @@ namespace Gimnasio.Migrations
                     b.Navigation("Bonos");
 
                     b.Navigation("Membresia");
+
+                    b.Navigation("RefreshTokens");
 
                     b.Navigation("Reservas");
                 });

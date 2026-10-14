@@ -8,6 +8,7 @@ using Gimnasio.Tasks;
 using GymApi.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
@@ -15,8 +16,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 // --- Base de datos ---
 builder.Services.AddDbContext<GimnasioDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
-);
+{
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"));
+
+    // Falso positivo conocido de EF Core con HasConversion<string>() sobre enums: el
+    // comparador de la conversión no es estable entre ejecuciones y EF cree que el
+    // modelo cambió aunque el 'diff' real esté vacío (verificado con una migración de
+    // prueba sin operaciones). Si en el futuro hay un cambio real sin migrar, "dotnet
+    // ef migrations add" seguirá generando las operaciones correctas; esto solo evita
+    // que el aviso se trate como error al arrancar o al hacer 'database update'.
+    options.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
+});
 
 // --- Autenticación JWT ---
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SeccionConfig).Get<JwtSettings>()

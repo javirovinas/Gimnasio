@@ -9,7 +9,7 @@ API REST para gestionar reservas de clases, aforos, membresías y bonos de un gi
 - **JWT** (HS256) para autenticación; hash de contraseñas con PBKDF2
 - **Coravel** para tareas programadas
 - **Swagger / OpenAPI** (solo en entorno Development)
-- Tests con **xUnit** + EF Core InMemory
+- Tests con **xUnit** + EF Core InMemory (unitarios) y **Testcontainers** + Postgres real (integración)
 
 ## Puesta en marcha
 
@@ -55,31 +55,55 @@ Swagger UI en la raíz: `https://localhost:7050/swagger` (o el puerto de `Proper
 
 ## Autenticación
 
-1. `POST /api/auth/registro` — crea usuario y devuelve un JWT.
-2. `POST /api/auth/login` — devuelve un JWT.
-3. Enviar el token en `Authorization: Bearer <token>` en el resto de llamadas.
+1. `POST /api/auth/registro` — crea usuario y devuelve `{ token, expiraEn, refreshToken }`.
+2. `POST /api/auth/login` — idem.
+3. Enviar el access token en `Authorization: Bearer <token>` en el resto de llamadas.
+4. Cuando expire (`expiraEn`, por defecto 60 min), `POST /api/auth/refresh` con
+   `{ "refreshToken": "..." }` devuelve un access token y un refresh token **nuevos**; el
+   refresh token usado queda revocado (rotación en cada uso).
+5. `POST /api/auth/logout` con `{ "refreshToken": "..." }` revoca ese refresh token.
 
-El resto de endpoints requieren token. El `UsuarioId` se toma siempre del claim `sub`
-del token, nunca del cuerpo de la petición.
+El refresh token dura 30 días (`Jwt:DiasExpiracionRefreshToken`), se guarda hasheado
+(SHA-256) en la tabla `RefreshTokens` y nunca se devuelve en claro salvo en la respuesta
+de alta/login/refresh. El resto de endpoints requieren el access token. El `UsuarioId`
+se toma siempre del claim `sub`, nunca del cuerpo de la petición.
 
-> No hay roles todavía: cualquier usuario autenticado puede llamar a los endpoints de
-> gestión (crear clases, membresías, bonos, listar usuarios). Añadir autorización por
-> rol es trabajo pendiente.
+### Roles
+
+Hay dos roles: `Socio` y `Admin`. **El primer usuario que se registra en una base de
+datos vacía se convierte en `Admin` automáticamente**; es el único mecanismo de
+arranque, no hay invitaciones ni promoción por API. El resto de registros quedan como
+`Socio`. Para dar de alta un segundo admin hoy por hoy hay que actualizar la fila en
+la BD a mano (`UPDATE "Usuarios" SET "Rol" = 'Admin' WHERE ...`).
+
+- **Admin**: además de lo de `Socio`, puede crear/actualizar/eliminar clases,
+  membresías y bonos, y listar/consultar a cualquier usuario.
+- **Socio**: gestiona sus propias reservas y su propio perfil, y puede consultar su
+  propia membresía/bonos (`/usuario/{usuarioId}` con su propio id; con el de otro
+  usuario da 403).
 
 ## Endpoints principales
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
-| POST | `/api/auth/registro`, `/api/auth/login` | Alta / login |
+| POST | `/api/auth/registro`, `/api/auth/login` | Alta / login (devuelven access + refresh token) |
+| POST | `/api/auth/refresh`, `/api/auth/logout` | Renovar (rota el refresh token) / cerrar sesión |
 | GET | `/api/clases/calendario?fechaInicio=&fechaFin=` | Clases del rango con aforo |
-| GET/POST/PUT/DELETE | `/api/clases`, `/api/clases/{id}` | CRUD de clases |
+| GET | `/api/clases`, `/api/clases/{id}` | Listado / detalle (cualquier autenticado) |
+| POST/PUT/DELETE | `/api/clases`, `/api/clases/{id}` | Crear/editar/borrar clase (**Admin**) |
 | GET | `/api/reservas/mis-reservas` | Reservas del usuario |
 | POST | `/api/reservas` (`{ claseId }`) | Crear reserva |
 | POST | `/api/reservas/{id}/cancelar` | Cancelar reserva propia |
 | GET/PUT/DELETE | `/api/usuarios/me` | Perfil propio |
-| GET | `/api/usuarios`, `/api/usuarios/{id}` | Listado / detalle |
-| GET/POST/PUT/DELETE | `/api/membresias/...` | CRUD de membresías |
-| GET/POST/PUT/DELETE | `/api/bonos/...` | CRUD de bonos |
+| GET | `/api/usuarios`, `/api/usuarios/{id}` | Listado / detalle (**Admin**) |
+| GET | `/api/membresias/usuario/{usuarioId}` | Propia o de otro si eres **Admin** |
+| POST/PUT/DELETE | `/api/membresias/...` | Alta/edición/borrado de membresía (**Admin**) |
+| GET | `/api/bonos/mis-bonos`, `/api/bonos/usuario/{usuarioId}` | Propios o de otro si eres **Admin** |
+| POST/PUT/DELETE | `/api/bonos/...` | Alta/edición/borrado de bono (**Admin**) |
+
+Las respuestas de los CRUD (`Clases`, `Membresias`, `Bonos`) son DTOs de resumen
+(`ClaseResumenDto`, `MembresiaResumenDto`, `BonoResumenDto`), no las entidades de EF: no
+exponen navegaciones ni el `PasswordHash`.
 
 ## Reglas de negocio
 
@@ -97,15 +121,21 @@ del token, nunca del cuerpo de la petición.
 dotnet test Gimnasio.Tests/Gimnasio.Tests.csproj
 ```
 
-Cubren el hash de contraseñas y la lógica de cancelación/devolución de crédito de
-`ReservaService`. `CrearReservaAsync` usa `SELECT ... FOR UPDATE` y requiere PostgreSQL,
-por lo que no está cubierto por tests unitarios.
+**Unitarios** (EF InMemory, rápidos): hash de contraseñas, arranque de roles (primer
+usuario → Admin, resto → Socio), rotación/revocación de refresh tokens, y la
+cancelación/devolución de crédito de `ReservaService`.
+
+**Integración** (`Gimnasio.Tests/Integration/`, Testcontainers + Postgres real —
+**requieren Docker**): `CrearReservaAsync` completo, incluido el `SELECT ... FOR UPDATE`
+que EF InMemory no reproduce. Incluye un test de concurrencia (aforo 1, dos reservas en
+paralelo con conexiones distintas) que verifica que el bloqueo pesimista evita el
+sobrecupo. Tardan unos segundos más por el arranque del contenedor.
 
 ## Estado / pendientes
 
 Ver `CLAUDE.md` para el detalle. Resumen de lo que aún no está:
 
-- Autorización por rol (admin vs. socio).
+- Invitar o promover un segundo admin sin tocar la BD a mano.
 - Manejo de fechas con zona horaria (hoy todo es hora local / `timestamp without time zone`).
-- Refresh tokens.
-- Cobertura de integración de `CrearReservaAsync`.
+- Si un refresh token robado se reutiliza tras haber sido rotado, hoy solo se rechaza esa
+  llamada; no se revocan en cascada el resto de sesiones del usuario.

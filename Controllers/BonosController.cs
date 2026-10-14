@@ -1,4 +1,5 @@
 using Gimnasio.Dtos;
+using Gimnasio.Enums;
 using Gimnasio.Extensions;
 using Gimnasio.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -29,10 +30,13 @@ namespace Gimnasio.Controllers
         [HttpGet("usuario/{usuarioId:int}")]
         public async Task<IActionResult> PorUsuario(int usuarioId)
         {
+            if (!User.EsPropioOAdmin(usuarioId)) return Forbid();
+
             return Ok(await _bonoService.ListarPorUsuarioAsync(usuarioId));
         }
 
         [HttpPost]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Crear([FromBody] CrearBonoDto dto)
         {
             var (success, message, bono) = await _bonoService.CrearAsync(dto);
@@ -41,6 +45,7 @@ namespace Gimnasio.Controllers
         }
 
         [HttpPut("{id:int}")]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarBonoDto dto)
         {
             var (success, message) = await _bonoService.ActualizarAsync(id, dto);
@@ -49,6 +54,7 @@ namespace Gimnasio.Controllers
         }
 
         [HttpDelete("{id:int}")]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Eliminar(int id)
         {
             var (success, message) = await _bonoService.EliminarAsync(id);

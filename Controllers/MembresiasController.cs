@@ -1,4 +1,6 @@
 using Gimnasio.Dtos;
+using Gimnasio.Enums;
+using Gimnasio.Extensions;
 using Gimnasio.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,11 +22,14 @@ namespace Gimnasio.Controllers
         [HttpGet("usuario/{usuarioId:int}")]
         public async Task<IActionResult> ObtenerPorUsuario(int usuarioId)
         {
+            if (!User.EsPropioOAdmin(usuarioId)) return Forbid();
+
             var membresia = await _membresiaService.ObtenerPorUsuarioAsync(usuarioId);
             return membresia == null ? NotFound() : Ok(membresia);
         }
 
         [HttpPost]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Crear([FromBody] CrearMembresiaDto dto)
         {
             var (success, message, membresia) = await _membresiaService.CrearAsync(dto);
@@ -33,6 +38,7 @@ namespace Gimnasio.Controllers
         }
 
         [HttpPut("{id:int}")]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarMembresiaDto dto)
         {
             var (success, message) = await _membresiaService.ActualizarAsync(id, dto);
@@ -41,6 +47,7 @@ namespace Gimnasio.Controllers
         }
 
         [HttpDelete("{id:int}")]
+        [Authorize(Roles = nameof(Rol.Admin))]
         public async Task<IActionResult> Eliminar(int id)
         {
             var (success, message) = await _membresiaService.EliminarAsync(id);

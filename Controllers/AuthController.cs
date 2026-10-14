@@ -32,5 +32,21 @@ namespace Gimnasio.Controllers
             if (!success) return Unauthorized(new { mensaje = message });
             return Ok(respuesta);
         }
+
+        [HttpPost("refresh")]
+        public async Task<IActionResult> Refrescar([FromBody] RefreshTokenDto dto)
+        {
+            var (success, message, respuesta) = await _authService.RefrescarAsync(dto.RefreshToken);
+            if (!success) return Unauthorized(new { mensaje = message });
+            return Ok(respuesta);
+        }
+
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout([FromBody] RefreshTokenDto dto)
+        {
+            var (success, message) = await _authService.CerrarSesionAsync(dto.RefreshToken);
+            if (!success) return BadRequest(new { mensaje = message });
+            return Ok(new { mensaje = message });
+        }
     }
 }

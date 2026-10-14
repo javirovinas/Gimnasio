@@ -7,6 +7,7 @@ namespace Gimnasio.Dtos
         public string Nombre { get; set; } = string.Empty;
         public string? Telefono { get; set; }
         public string Email { get; set; } = string.Empty;
+        public string Rol { get; set; } = string.Empty;
         public string? TipoMembresia { get; set; }
         public int CreditosDisponibles { get; set; }
         public DateTime? VencimientoMembresia { get; set; }
