@@ -124,10 +124,11 @@ exponen navegaciones ni el `PasswordHash`.
   con aviso; <30 min → penalización, se pierde el crédito.
 - **Apertura de calendario**: `AperturaCalendarioTask` (Coravel) crea las clases de la
   semana siguiente cada viernes a las 00:00, según un horario fijo por día.
-- **Membresía y bono excluyentes**: no se puede dar de alta un bono si el usuario tiene una
-  membresía activa. Al revés sí está permitido: una membresía nueva no se bloquea aunque el
-  usuario tenga un bono con sesiones pendientes de gastar (es el caso normal de quien pasa de
-  bonos sueltos a membresía).
+- **Membresía y bono en cola**: pueden coexistir, pero solo se gasta uno a la vez. Un bono
+  comprado con una membresía vigente queda **en espera** hasta que la membresía se agote
+  (créditos a 0 o fin del periodo; una ilimitada, solo al fin del periodo) y su caducidad se
+  desplaza lo que haya esperado. Al revés, una membresía contratada con un bono vigente espera
+  a que se agote el bono y su periodo arranca en ese momento, conservando la duración.
 
 ## Cliente web (`Gimnasio.Web/`)
 
@@ -168,6 +169,15 @@ cancelación/devolución de crédito de `ReservaService`.
 que EF InMemory no reproduce. Incluye un test de concurrencia (aforo 1, dos reservas en
 paralelo con conexiones distintas) que verifica que el bloqueo pesimista evita el
 sobrecupo. Tardan unos segundos más por el arranque del contenedor.
+
+**E2E** (`Gimnasio.Tests/E2E/`, también **requieren Docker**): levantan la API completa en
+memoria (`WebApplicationFactory`) contra un Postgres desechable y recorren por HTTP los flujos
+reales: registro/login/refresh, permisos por rol, clases, reservas y cancelaciones, y la cola
+membresía/bono. Para lanzar solo esta batería:
+
+```bash
+dotnet test Gimnasio.Tests/Gimnasio.Tests.csproj --filter "FullyQualifiedName~E2E"
+```
 
 ## Estado / pendientes
 

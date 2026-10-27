@@ -39,7 +39,7 @@ public class BonoServiceTests
     }
 
     [Fact]
-    public async Task Crear_bono_con_membresia_activa_falla()
+    public async Task Crear_bono_con_membresia_activa_lo_deja_en_espera()
     {
         await using var ctx = NuevoContexto();
         var usuario = await SembrarUsuarioAsync(ctx);
@@ -47,6 +47,7 @@ public class BonoServiceTests
         {
             UsuarioId = usuario.Id,
             NombreMembresia = NombreMembresia.MemFit,
+            CreditosDisponibles = 4,
             FechaInicioPeriodo = DateTime.Now.AddDays(-5),
             FechaFinPeriodo = DateTime.Now.AddDays(25)
         });
@@ -60,9 +61,9 @@ public class BonoServiceTests
             FechaCaducidad = DateTime.Now.AddMonths(1)
         });
 
-        Assert.False(success);
-        Assert.Contains("membresía activa", message);
-        Assert.Null(bono);
+        Assert.True(success);
+        Assert.Contains("en espera", message);
+        Assert.True(bono!.EnEspera);
     }
 
     [Fact]
@@ -80,7 +81,7 @@ public class BonoServiceTests
         await ctx.SaveChangesAsync();
         var sut = new BonoService(ctx);
 
-        var (success, _, _) = await sut.CrearAsync(new Dtos.CrearBonoDto
+        var (success, _, bono) = await sut.CrearAsync(new Dtos.CrearBonoDto
         {
             UsuarioId = usuario.Id,
             SesionesDisponibles = 10,
@@ -88,5 +89,6 @@ public class BonoServiceTests
         });
 
         Assert.True(success);
+        Assert.False(bono!.EnEspera);
     }
 }

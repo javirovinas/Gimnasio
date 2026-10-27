@@ -45,6 +45,12 @@ namespace Gimnasio.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("EnEspera")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("FechaAlta")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<DateTime>("FechaCaducidad")
                         .HasColumnType("timestamp without time zone");
 
@@ -96,6 +102,9 @@ namespace Gimnasio.Migrations
 
                     b.Property<int?>("CreditosTotalesPeriodo")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("EnEspera")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("EsIlimitada")
                         .HasColumnType("boolean");

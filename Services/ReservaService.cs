@@ -40,9 +40,15 @@ namespace Gimnasio.Services
             bool yaReservado = clase.Reservas.Any(r => r.UsuarioId == userId && r.EstadoReserva == EstadoReserva.Activa);
             if (yaReservado) { return (false, "Usuario ya tiene una reserva activa para esta clase"); }
 
-            var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == userId
+            // Lo que estaba en espera tras una membresía o bono ya agotados pasa a estar activo.
+            await ColaCreditos.ActivarEnEsperaAsync(_context, userId, currentTime);
+
+            var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == userId && !m.EnEspera
                 && m.FechaInicioPeriodo <= currentTime && m.FechaFinPeriodo >= currentTime);
-            var bono = await _context.Bonos.FirstOrDefaultAsync(b => b.UsuarioId == userId && b.FechaCaducidad >= currentTime && b.SesionesDisponibles > 0);
+            var bono = await _context.Bonos
+                .Where(b => b.UsuarioId == userId && !b.EnEspera && b.FechaCaducidad >= currentTime && b.SesionesDisponibles > 0)
+                .OrderBy(b => b.FechaCaducidad)
+                .FirstOrDefaultAsync();
 
             var tipoCreditoUsado = TipoCreditoUsado.Ninguno;
 
@@ -85,6 +91,10 @@ namespace Gimnasio.Services
             };
 
             _context.Reservas.Add(nuevaReserva);
+
+            // Si con esta reserva se ha gastado el último crédito, lo que esperaba arranca ahora.
+            await ColaCreditos.ActivarEnEsperaAsync(_context, userId, currentTime);
+
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
@@ -129,13 +139,16 @@ namespace Gimnasio.Services
             var currentTime = DateTime.Now;
             if (reserva.TipoCreditoUsado == TipoCreditoUsado.Membresia)
             {
-                var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == reserva.UsuarioId
+                var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == reserva.UsuarioId && !m.EnEspera
                     && m.FechaInicioPeriodo <= currentTime && m.FechaFinPeriodo >= currentTime);
                 if (membresia != null) membresia.CreditosDisponibles++;
             }
             else if (reserva.TipoCreditoUsado == TipoCreditoUsado.Bono)
             {
-                var bono = await _context.Bonos.FirstOrDefaultAsync(b => b.UsuarioId == reserva.UsuarioId && b.FechaCaducidad >= currentTime);
+                var bono = await _context.Bonos
+                    .Where(b => b.UsuarioId == reserva.UsuarioId && !b.EnEspera && b.FechaCaducidad >= currentTime)
+                    .OrderBy(b => b.FechaCaducidad)
+                    .FirstOrDefaultAsync();
                 if (bono != null) bono.SesionesDisponibles++;
             }
         }

@@ -135,3 +135,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// Expone Program a WebApplicationFactory en los tests E2E (Gimnasio.Tests/E2E).
+public partial class Program { }

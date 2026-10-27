@@ -11,6 +11,8 @@ export interface MembresiaResumenDto {
   creditosDisponibles: number | null;
   fechaInicioPeriodo: string;
   fechaFinPeriodo: string;
+  /** Contratada con un bono vigente: su periodo arrancará cuando se agote el bono (fechas provisionales). */
+  enEspera: boolean;
 }
 
 export interface CrearMembresiaDto {

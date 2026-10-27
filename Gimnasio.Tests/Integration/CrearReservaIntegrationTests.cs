@@ -46,6 +46,42 @@ public class CrearReservaIntegrationTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task Gasta_la_membresia_primero_y_al_agotarla_activa_el_bono_en_espera()
+    {
+        await using var ctx = _fixture.CreateContext();
+        var usuario = NuevoUsuario("cola");
+        var clase1 = new Clase { FechaHora = DateTime.Now.AddHours(48), AforoMaximo = 5 };
+        var clase2 = new Clase { FechaHora = DateTime.Now.AddHours(72), AforoMaximo = 5 };
+        ctx.AddRange(usuario, clase1, clase2);
+        await ctx.SaveChangesAsync();
+        var alta = DateTime.Now.AddDays(-5);
+        ctx.Membresias.Add(new Membresia
+        {
+            UsuarioId = usuario.Id,
+            NombreMembresia = NombreMembresia.MemFit,
+            CreditosDisponibles = 1,
+            FechaInicioPeriodo = DateTime.Now.AddDays(-10),
+            FechaFinPeriodo = DateTime.Now.AddDays(20)
+        });
+        ctx.Bonos.Add(new Bono { UsuarioId = usuario.Id, SesionesDisponibles = 3, FechaAlta = alta, FechaCaducidad = alta.AddDays(30), EnEspera = true });
+        await ctx.SaveChangesAsync();
+
+        var sut = new ReservaService(ctx);
+        var (primera, _) = await sut.CrearReservaAsync(usuario.Id, clase1.Id);
+        var (segunda, _) = await sut.CrearReservaAsync(usuario.Id, clase2.Id);
+
+        Assert.True(primera);
+        Assert.True(segunda);
+        var reservas = await ctx.Reservas.Where(r => r.UsuarioId == usuario.Id).OrderBy(r => r.ClaseId).ToListAsync();
+        Assert.Equal(TipoCreditoUsado.Membresia, reservas[0].TipoCreditoUsado);
+        Assert.Equal(TipoCreditoUsado.Bono, reservas[1].TipoCreditoUsado);
+        var bono = await ctx.Bonos.SingleAsync(b => b.UsuarioId == usuario.Id);
+        Assert.False(bono.EnEspera);
+        Assert.Equal(2, bono.SesionesDisponibles);
+        Assert.True(bono.FechaCaducidad > DateTime.Now.AddDays(29));
+    }
+
+    [Fact]
     public async Task Rechaza_una_clase_que_ya_ha_comenzado()
     {
         await using var ctx = _fixture.CreateContext();

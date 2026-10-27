@@ -49,6 +49,9 @@
     <h2>Membresía</h2>
     @if (membresia() && !mostrarFormMembresia) {
       <div class="tarjeta-perfil">
+        @if (membresia()!.enEspera) {
+          <p class="aviso"><span class="etiqueta-estado cancelada">En espera</span> Empezará cuando se agote el bono; las fechas del periodo son provisionales.</p>
+        }
         <p><strong>Tipo:</strong> {{ membresia()!.nombreMembresia }}</p>
         <p><strong>Ilimitada:</strong> {{ membresia()!.esIlimitada ? 'Sí' : 'No' }}</p>
         @if (!membresia()!.esIlimitada) {
@@ -104,13 +107,20 @@
     @if (bonos().length > 0) {
       <table class="tabla">
         <thead>
-          <tr><th>Sesiones disponibles</th><th>Caduca</th><th></th></tr>
+          <tr><th>Sesiones disponibles</th><th>Caduca</th><th>Estado</th><th></th></tr>
         </thead>
         <tbody>
           @for (bono of bonos(); track bono.id) {
             <tr>
               <td>{{ bono.sesionesDisponibles }}</td>
-              <td>{{ bono.fechaCaducidad | date: 'd MMM yyyy' }}</td>
+              <td>{{ bono.fechaCaducidad | date: 'd MMM yyyy' }}@if (bono.enEspera) { (provisional)}</td>
+              <td>
+                @if (bono.enEspera) {
+                  <span class="etiqueta-estado cancelada" title="Se empezará a usar cuando se agote la membresía">En espera</span>
+                } @else {
+                  <span class="etiqueta-estado activa">Activo</span>
+                }
+              </td>
               <td><button type="button" class="peligro" (click)="eliminarBono(bono)">Eliminar</button></td>
             </tr>
           }

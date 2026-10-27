@@ -21,5 +21,6 @@ namespace Gimnasio.Dtos
         public int UsuarioId { get; set; }
         public int SesionesDisponibles { get; set; }
         public DateTime FechaCaducidad { get; set; }
+        public bool EnEspera { get; set; }
     }
 }

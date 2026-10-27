@@ -17,6 +17,9 @@ namespace Gimnasio.Services
 
         public async Task<MembresiaResumenDto?> ObtenerPorUsuarioAsync(int usuarioId)
         {
+            if (await ColaCreditos.ActivarEnEsperaAsync(_context, usuarioId, DateTime.Now))
+                await _context.SaveChangesAsync();
+
             var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == usuarioId);
             return membresia == null ? null : MapResumen(membresia);
         }
@@ -32,6 +35,10 @@ namespace Gimnasio.Services
             if (dto.FechaFinPeriodo <= dto.FechaInicioPeriodo)
                 return (false, "La fecha de fin debe ser posterior a la de inicio", null);
 
+            // Con un bono por gastar, la membresía queda en espera: su periodo arrancará cuando
+            // el bono se agote, conservando la duración indicada (ver ColaCreditos).
+            bool enEspera = await ColaCreditos.MembresiaNuevaDebeEsperarAsync(_context, dto.UsuarioId, DateTime.Now);
+
             var membresia = new Membresia
             {
                 UsuarioId = dto.UsuarioId,
@@ -40,12 +47,14 @@ namespace Gimnasio.Services
                 CreditosTotalesPeriodo = dto.EsIlimitada ? null : dto.CreditosTotalesPeriodo,
                 CreditosDisponibles = dto.EsIlimitada ? null : dto.CreditosTotalesPeriodo,
                 FechaInicioPeriodo = dto.FechaInicioPeriodo,
-                FechaFinPeriodo = dto.FechaFinPeriodo
+                FechaFinPeriodo = dto.FechaFinPeriodo,
+                EnEspera = enEspera
             };
 
             _context.Membresias.Add(membresia);
             await _context.SaveChangesAsync();
-            return (true, "Membresía creada", MapResumen(membresia));
+            return (true, enEspera ? "Membresía creada en espera: su periodo empezará cuando se agote el bono" : "Membresía creada",
+                MapResumen(membresia));
         }
 
         public async Task<(bool Success, string Message)> ActualizarAsync(int id, ActualizarMembresiaDto dto)
@@ -63,6 +72,8 @@ namespace Gimnasio.Services
             if (membresia.FechaFinPeriodo <= membresia.FechaInicioPeriodo)
                 return (false, "La fecha de fin debe ser posterior a la de inicio");
 
+            // Si se ha dejado sin créditos o con el periodo cerrado, los bonos que esperaban arrancan ya.
+            await ColaCreditos.ActivarEnEsperaAsync(_context, membresia.UsuarioId, DateTime.Now);
             await _context.SaveChangesAsync();
             return (true, "Membresía actualizada");
         }
@@ -74,6 +85,9 @@ namespace Gimnasio.Services
 
             _context.Membresias.Remove(membresia);
             await _context.SaveChangesAsync();
+
+            if (await ColaCreditos.ActivarEnEsperaAsync(_context, membresia.UsuarioId, DateTime.Now))
+                await _context.SaveChangesAsync();
             return (true, "Membresía eliminada");
         }
 
@@ -86,7 +100,8 @@ namespace Gimnasio.Services
             CreditosTotalesPeriodo = m.CreditosTotalesPeriodo,
             CreditosDisponibles = m.CreditosDisponibles,
             FechaInicioPeriodo = m.FechaInicioPeriodo,
-            FechaFinPeriodo = m.FechaFinPeriodo
+            FechaFinPeriodo = m.FechaFinPeriodo,
+            EnEspera = m.EnEspera
         };
     }
 }

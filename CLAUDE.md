@@ -57,12 +57,13 @@ Los servicios se registran en `Program.cs` con `AddScoped` (`IJwtTokenService` e
 | `Auth/` | `PasswordHasher` (PBKDF2), `JwtTokenService` (mete el claim `ClaimTypes.Role`), `JwtSettings`, `RefreshTokenGenerator` (token crudo + hash SHA-256). |
 | `Extensions/` | `EnumExtensions.GetDescription()` (solo para mostrar); `ClaimsPrincipalExtensions.GetUsuarioId()` lee el claim `sub`; `.EsPropioOGestor(usuarioId)` para rutas `/usuario/{usuarioId}` (Admin, Profesor o el propio dueño). |
 | `DbContext/` | `GimnasioDbContext`. Enums de negocio → `HasConversion<string>()`. Todas las fechas → `timestamp without time zone` (convención en `ConfigureConventions`). Índices únicos en `Usuario.Email`, `Matricula` y `RefreshToken.TokenHash`. Many-to-many `Clase.Profesores`↔`Usuario.ClasesComoProfesor` vía tabla `ClaseProfesor`. |
-| `Services/` | `AuthService`, `ReservaService`, `UsuarioService`, `ClaseService`, `MembresiaService`, `BonoService`. Los cuatro últimos devuelven DTOs de resumen, nunca la entidad EF. |
+| `Services/` | `AuthService`, `ReservaService`, `UsuarioService`, `ClaseService`, `MembresiaService`, `BonoService`. Los cuatro últimos devuelven DTOs de resumen, nunca la entidad EF. `ColaCreditos` (clase estática, no se registra en DI): cola membresía/bono, ver "Membresía y bono en cola". |
 | `Controllers/` | `AuthController` (`[AllowAnonymous]`); el resto `[Authorize]`, con `[Authorize(Roles = RolesGestion.AdminOProfesor)]` en las operaciones de gestión y `[Authorize(Roles = nameof(Rol.Admin))]` solo en `PUT /api/usuarios/{id}/rol`. |
 | `Tasks/` | `AperturaCalendarioTask` (Coravel): crea las clases de la semana siguiente. Viernes 00:00. |
 | `Dtos/` | Un archivo por entidad; DTOs de request con data annotations y DTOs de respuesta (`*ResumenDto`) separados de los de alta/edición. |
-| `Migrations/` | `Initial`, `AgregarTablaUsuarios`, `RefactorPersistenciaYAuth`, `AgregarRolUsuario`, `AgregarRefreshTokens`, `AgregarProfesoresYDuracionClase`. |
+| `Migrations/` | `Initial`, `AgregarTablaUsuarios`, `RefactorPersistenciaYAuth`, `AgregarRolUsuario`, `AgregarRefreshTokens`, `AgregarProfesoresYDuracionClase`, `MembresiaYBonoEnEspera`. |
 | `Gimnasio.Tests/Integration/` | `PostgresFixture` (Testcontainers) + `CrearReservaIntegrationTests`: la única cobertura real del `FOR UPDATE`. |
+| `Gimnasio.Tests/E2E/` | Batería E2E por HTTP: `ApiFixture` levanta la API real (`WebApplicationFactory<Program>`, entorno `Testing`, sin user secrets) contra un Postgres de Testcontainers, registra Admin (primer usuario) y Profesor, y ofrece atajos (`RegistrarAsync`, `CrearClaseAsync`, `DarBonoAsync`, `DarMembresiaAsync`). Todas las clases comparten la colección `ColeccionApi` (un contenedor). Por eso `Program.cs` termina con `public partial class Program { }`. |
 | `Gimnasio.Web/` | SPA Angular (standalone, sin NgModules). No está en `Gimnasio.slnx` (Angular no es proyecto MSBuild); vive como carpeta hermana en el mismo repo. Ver sección "Frontend" más abajo. |
 
 ### Modelo de dominio
@@ -70,7 +71,8 @@ Los servicios se registran en `Program.cs` con `AddScoped` (`IJwtTokenService` e
 - **Usuario** 1—1 **Membresia**, 1—N **Reserva**, 1—N **Bono** (todas con FK y navegación).
 - **Membresia**: `EsIlimitada`, `NombreMembresia`, créditos y fechas por periodo. Único campo de
   créditos que cuenta (`Usuario.CreditosDisponibles` se eliminó).
-- **Bono**: paquete de sesiones con caducidad.
+- **Bono**: paquete de sesiones con caducidad. `FechaAlta` y `EnEspera` para la cola con la membresía.
+- **Membresia.EnEspera** / **Bono.EnEspera**: ver "Membresía y bono en cola".
 - **Clase**: `FechaHora`, `DuracionMinutos` (60 por defecto), `AforoMaximo`, N **Reserva**,
   N—N **Usuario** (`Profesores`, tabla puente `ClaseProfesor`; sin restricción de rol a nivel de
   BD, se valida en `ClaseService` que cada id exista y tenga `Rol.Profesor`).
@@ -115,6 +117,30 @@ Los servicios se registran en `Program.cs` con `AddScoped` (`IJwtTokenService` e
   (robo de refresh token). Ver "Pendiente real".
 - Toda la lógica vive en `AuthService` (`RefrescarAsync`, `CerrarSesionAsync`,
   `GenerarRespuestaAsync` privado). `AuthService` ahora inyecta `IOptions<JwtSettings>`.
+
+### Membresía y bono en cola (`Services/ColaCreditos.cs`)
+
+Pueden coexistir, pero **solo se gasta uno a la vez**: lo contratado mientras lo otro sigue
+vigente queda `EnEspera = true` y no se usa para reservar.
+- **Bono comprado con membresía vigente** (o con una membresía en espera) → en espera. Arranca
+  cuando la membresía se agota: créditos a 0, o fin del periodo. Una **ilimitada solo se agota
+  al terminar el periodo** (mientras dure, el bono no se toca, ni siquiera para una 2ª clase el
+  mismo día). Al arrancar, su `FechaCaducidad` se desplaza lo que haya durado la espera
+  (`momento − FechaAlta`), es decir, conserva la validez que tenía al venderse.
+- **Membresía contratada con un bono vigente** → en espera, con fechas provisionales. Arranca
+  cuando el bono se agota (sesiones a 0 o caducado): `FechaInicioPeriodo = max(momento, inicio
+  provisional)` y `FechaFinPeriodo` conserva la duración.
+- "Momento de agotamiento": si fue por fecha, esa fecha (fin de periodo / caducidad); si fue
+  por gastar créditos/sesiones, ahora.
+- **Activación perezosa, sin tarea programada**: `ColaCreditos.ActivarEnEsperaAsync` se llama al
+  reservar (antes de elegir crédito y después de gastarlo, para capturar el momento exacto),
+  al consultar membresía/bonos (`GET` → puede escribir) y al editar/borrar membresía o bono.
+  No guarda; el llamador hace `SaveChangesAsync`. Encadena (bono → membresía → bono comprado
+  durante la espera) con un bucle acotado.
+- Devolver crédito al cancelar ignora lo que está en espera; con varios bonos activos se usa (y
+  se devuelve a) el de caducidad más próxima.
+- Si se devuelve un crédito de membresía tras haber arrancado ya el bono, ambos quedan activos y
+  se gasta primero la membresía (orden de `CrearReservaAsync`).
 
 ### Reglas de negocio (en `ReservaService`)
 
@@ -280,7 +306,8 @@ dominio" arriba:
   sigue intacta: ninguno de estos cambios toca `Rol` ni borra usuarios.
 
 ### 2026-10-14 (misma sesión) — Membresía/bono excluyentes, calendario por usuario para staff
-- **Membresía y bono excluyentes hacia delante**: `BonoService.CrearAsync` rechaza dar de alta
+- *(Sustituido el 2026-10-27 por "Membresía y bono en cola", ver más abajo.)*
+  **Membresía y bono excluyentes hacia delante**: `BonoService.CrearAsync` rechazaba dar de alta
   un bono si el usuario tiene una membresía **activa** (`FechaInicioPeriodo <= now <=
   FechaFinPeriodo`). La dirección contraria sigue permitida a propósito: crear una membresía NO
   comprueba si hay un bono con sesiones pendientes (es el caso normal de alguien que pasa de
@@ -302,6 +329,31 @@ dominio" arriba:
   "fichas" de clase (hora, duración, profesores, plazas y la acción de reservar o la etiqueta
   "Reservada" si se está mirando el calendario de otro usuario). Responsive: pasa a una sola
   columna por debajo de 860px. Sin cambios de API — es puramente de presentación.
+
+### 2026-10-27 — Membresía y bono en cola (sustituye a "excluyentes")
+- Ya no se bloquea crear un bono con membresía activa: queda **en espera** y arranca al agotarse
+  la membresía; y al revés, una membresía contratada con un bono vigente espera al bono. Detalle
+  en "Membresía y bono en cola" arriba. Decisiones del usuario: arranque automático del periodo
+  de la membresía; con ilimitada el bono espera al fin del periodo; la caducidad del bono se
+  recalcula al arrancar.
+- Migración `MembresiaYBonoEnEspera` (`Membresias.EnEspera`, `Bonos.EnEspera`, `Bonos.FechaAlta`
+  con backfill a `LOCALTIMESTAMP`). `EnEspera` en `MembresiaResumenDto` / `BonoResumenDto`.
+- Web: `/gestion/clientes/:id` muestra "En espera" en membresía y bonos y recarga la otra parte
+  tras editar/borrar (puede haber arrancado algo).
+- Tests: `ColaCreditosTests` (8), `BonoServiceTests` adaptado, 1 de integración nuevo
+  (membresía con 1 crédito + bono en espera → 1ª reserva con membresía, 2ª con bono).
+  Total: **50 tests** (44 unitarios + 6 de integración).
+
+### 2026-10-27 — Batería E2E por HTTP
+- `Gimnasio.Tests/E2E/` (35 tests): auth (registro, login, refresh con rotación, logout, 401),
+  usuarios y roles (403 de socio en gestión, protecciones de borrado y último admin), clases
+  (CRUD, validación de profesores/aforo, calendario), reservas (bono, membresía, duplicada, sin
+  crédito, aforo lleno, ilimitada 1/día, las tres políticas de cancelación, cancelación ajena y
+  por gestor) y la cola membresía/bono. Se verificó que detecta regresiones mutando el umbral de
+  cancelación (8 h → 1 h): falla el caso de 2 h.
+- Paquete nuevo en tests: `Microsoft.AspNetCore.Mvc.Testing`. Fechas enviadas como hora de
+  pared sin zona (`ApiFixture.Fecha`), igual que el cliente web.
+- Total: **85 tests** (44 unitarios + 6 de integración + 35 E2E). Integración y E2E requieren Docker.
 
 ## Pendiente real (no eran bugs)
 

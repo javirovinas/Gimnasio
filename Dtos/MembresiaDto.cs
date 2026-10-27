@@ -33,5 +33,6 @@ namespace Gimnasio.Dtos
         public int? CreditosDisponibles { get; set; }
         public DateTime FechaInicioPeriodo { get; set; }
         public DateTime FechaFinPeriodo { get; set; }
+        public bool EnEspera { get; set; }
     }
 }

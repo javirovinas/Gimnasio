@@ -159,7 +159,9 @@ export class ClienteDetalle implements OnInit {
           next: (m) => {
             this.membresia.set(m);
             this.mostrarFormMembresia = false;
-            this.mensaje.set('Membresía creada');
+            this.mensaje.set(
+              m.enEspera ? 'Membresía creada en espera: su periodo empezará cuando se agote el bono' : 'Membresía creada',
+            );
           },
           error: (err) => this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido crear la membresía'),
         });
@@ -180,6 +182,8 @@ export class ClienteDetalle implements OnInit {
           this.mostrarFormMembresia = false;
           this.mensaje.set(respuesta.mensaje);
           this.membresiasService.porUsuario(this.usuarioId).subscribe((m) => this.membresia.set(m));
+          // Si se ha agotado la membresía, los bonos en espera habrán arrancado.
+          this.bonosService.porUsuario(this.usuarioId).subscribe((b) => this.bonos.set(b));
         },
         error: (err) => this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido actualizar la membresía'),
       });
@@ -193,6 +197,7 @@ export class ClienteDetalle implements OnInit {
       next: () => {
         this.membresia.set(null);
         this.mensaje.set('Membresía eliminada');
+        this.bonosService.porUsuario(this.usuarioId).subscribe((b) => this.bonos.set(b));
       },
       error: (err) => this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido eliminar la membresía'),
     });
@@ -207,9 +212,9 @@ export class ClienteDetalle implements OnInit {
         fechaCaducidad: `${this.fechaCaducidadBono}T23:59:59`,
       })
       .subscribe({
-        next: () => {
+        next: (bono) => {
           this.mostrarFormBono = false;
-          this.mensaje.set('Bono creado');
+          this.mensaje.set(bono.enEspera ? 'Bono creado en espera: se empezará a usar cuando se agote la membresía' : 'Bono creado');
           this.bonosService.porUsuario(this.usuarioId).subscribe((b) => this.bonos.set(b));
         },
         error: (err) => this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido crear el bono'),
@@ -218,7 +223,14 @@ export class ClienteDetalle implements OnInit {
 
   eliminarBono(bono: BonoResumenDto): void {
     this.bonosService.eliminar(bono.id).subscribe({
-      next: () => this.bonos.set(this.bonos().filter((b) => b.id !== bono.id)),
+      next: () => {
+        this.bonos.set(this.bonos().filter((b) => b.id !== bono.id));
+        // Si era el bono que se estaba gastando, la membresía en espera habrá arrancado.
+        this.membresiasService.porUsuario(this.usuarioId).subscribe({
+          next: (m) => this.membresia.set(m),
+          error: () => this.membresia.set(null),
+        });
+      },
       error: (err) => this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido eliminar el bono'),
     });
   }

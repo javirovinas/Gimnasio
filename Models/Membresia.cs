@@ -11,6 +11,9 @@ namespace Gimnasio.Models
         public int? CreditosDisponibles { get; set; }
         public DateTime FechaInicioPeriodo { get; set; }
         public DateTime FechaFinPeriodo { get; set; }
+        // Contratada mientras el usuario gastaba un bono: no se usa y sus fechas son
+        // provisionales hasta que el bono se agota (ver ColaCreditos).
+        public bool EnEspera { get; set; }
 
         public Usuario Usuario { get; set; } = null!;
     }
