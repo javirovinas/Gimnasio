@@ -64,7 +64,13 @@
           <tr>
             <td>{{ clase.fechaHora | date: 'EEE d MMM, HH:mm' }}</td>
             <td>{{ clase.duracionMinutos }} min</td>
-            <td>{{ clase.profesores.length ? clase.profesores.map(p => p.nombre).join(', ') : '—' }}</td>
+            <td>
+              @if (clase.profesores.length) {
+                {{ clase.profesores.map(p => p.nombre).join(', ') }}
+              } @else {
+                <span class="etiqueta-estado penalizada" title="Creada por la apertura automática del calendario; edítala para asignar profesor">Sin profesor</span>
+              }
+            </td>
             <td>{{ clase.plazasOcupadas }} / {{ clase.aforoMaximo }}</td>
             <td>
               <button type="button" class="secundario" (click)="editar(clase)">Editar</button>

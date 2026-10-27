@@ -123,7 +123,9 @@ exponen navegaciones ni el `PasswordHash`.
 - **Cancelación**: ≥8 h antes → crédito devuelto; entre 30 min y 8 h → crédito devuelto
   con aviso; <30 min → penalización, se pierde el crédito.
 - **Apertura de calendario**: `AperturaCalendarioTask` (Coravel) crea las clases de la
-  semana siguiente cada viernes a las 00:00, según un horario fijo por día.
+  semana siguiente cada viernes a las 00:00, según un horario fijo por día. Cada clase hereda
+  los profesores de la del mismo día y hora de la semana anterior; si no hay de quién copiar,
+  se crea sin profesor (queda en el log y la web la marca para asignarlo a mano).
 - **Membresía y bono en cola**: pueden coexistir, pero solo se gasta uno a la vez. Un bono
   comprado con una membresía vigente queda **en espera** hasta que la membresía se agote
   (créditos a 0 o fin del periodo; una ilimitada, solo al fin del periodo) y su caducidad se

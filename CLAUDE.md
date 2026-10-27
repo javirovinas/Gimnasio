@@ -59,7 +59,7 @@ Los servicios se registran en `Program.cs` con `AddScoped` (`IJwtTokenService` e
 | `DbContext/` | `GimnasioDbContext`. Enums de negocio → `HasConversion<string>()`. Todas las fechas → `timestamp without time zone` (convención en `ConfigureConventions`). Índices únicos en `Usuario.Email`, `Matricula` y `RefreshToken.TokenHash`. Many-to-many `Clase.Profesores`↔`Usuario.ClasesComoProfesor` vía tabla `ClaseProfesor`. |
 | `Services/` | `AuthService`, `ReservaService`, `UsuarioService`, `ClaseService`, `MembresiaService`, `BonoService`. Los cuatro últimos devuelven DTOs de resumen, nunca la entidad EF. `ColaCreditos` (clase estática, no se registra en DI): cola membresía/bono, ver "Membresía y bono en cola". |
 | `Controllers/` | `AuthController` (`[AllowAnonymous]`); el resto `[Authorize]`, con `[Authorize(Roles = RolesGestion.AdminOProfesor)]` en las operaciones de gestión y `[Authorize(Roles = nameof(Rol.Admin))]` solo en `PUT /api/usuarios/{id}/rol`. |
-| `Tasks/` | `AperturaCalendarioTask` (Coravel): crea las clases de la semana siguiente. Viernes 00:00. |
+| `Tasks/` | `AperturaCalendarioTask` (Coravel): crea las clases de la semana siguiente. Viernes 00:00. Cada clase copia los profesores (los que sigan siendo `Profesor`) de la del mismo día y hora de la semana anterior; si no hay, la crea **sin profesor** y deja un `LogWarning`. `AbrirSemanaSiguienteAsync(hoy)` es el punto de entrada testeable. |
 | `Dtos/` | Un archivo por entidad; DTOs de request con data annotations y DTOs de respuesta (`*ResumenDto`) separados de los de alta/edición. |
 | `Migrations/` | `Initial`, `AgregarTablaUsuarios`, `RefactorPersistenciaYAuth`, `AgregarRolUsuario`, `AgregarRefreshTokens`, `AgregarProfesoresYDuracionClase`, `MembresiaYBonoEnEspera`. |
 | `Gimnasio.Tests/Integration/` | `PostgresFixture` (Testcontainers) + `CrearReservaIntegrationTests`: la única cobertura real del `FOR UPDATE`. |
@@ -75,7 +75,9 @@ Los servicios se registran en `Program.cs` con `AddScoped` (`IJwtTokenService` e
 - **Membresia.EnEspera** / **Bono.EnEspera**: ver "Membresía y bono en cola".
 - **Clase**: `FechaHora`, `DuracionMinutos` (60 por defecto), `AforoMaximo`, N **Reserva**,
   N—N **Usuario** (`Profesores`, tabla puente `ClaseProfesor`; sin restricción de rol a nivel de
-  BD, se valida en `ClaseService` que cada id exista y tenga `Rol.Profesor`).
+  BD, se valida en `ClaseService` que cada id exista y tenga `Rol.Profesor`). La regla de "al
+  menos un profesor" solo se aplica al crear/editar por la API: `AperturaCalendarioTask` puede
+  dejar clases sin profesor (la web las marca "Sin profesor" para que el staff las complete).
 - **Reserva**: `EstadoReserva` y `TipoCreditoUsado` son **enums** persistidos como texto (`varchar(32)`).
 
 ### Roles y autorización
@@ -354,6 +356,13 @@ dominio" arriba:
 - Paquete nuevo en tests: `Microsoft.AspNetCore.Mvc.Testing`. Fechas enviadas como hora de
   pared sin zona (`ApiFixture.Fecha`), igual que el cliente web.
 - Total: **85 tests** (44 unitarios + 6 de integración + 35 E2E). Integración y E2E requieren Docker.
+
+### 2026-10-27 — Profesores en las clases de la apertura automática
+- `AperturaCalendarioTask` creaba clases sin profesor pese a la regla de "al menos uno". Ahora
+  copia los profesores del mismo hueco de la semana anterior (solo los que sigan con rol
+  `Profesor`); sin datos, crea la clase sin profesor y avisa en el log (decisión del usuario).
+- Web: `/gestion/clases` marca esas clases con la etiqueta "Sin profesor".
+- 4 tests nuevos (`AperturaCalendarioTaskTests`). Total: **89 tests**.
 
 ## Pendiente real (no eran bugs)
 
