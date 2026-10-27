@@ -186,10 +186,14 @@ npx ng build             # comprobar que compila sin tocar el navegador
   clases con duración y profesores), `admin/clientes` (listado + alta de cliente) y
   `admin/cliente-detalle` (perfil propio editable, membresía con crear/editar/borrar, bonos,
   reservas, borrar perfil y cambiar rol — pensada para Admin/Profesor).
-- No hay tests de frontend ni se ha podido probar en un navegador real desde esta sesión (sin
-  herramienta de automatización de navegador disponible); lo verificado aquí es que compila
-  (`ng build`) y que la API responde lo que el cliente espera (vía `curl`). Pruébalo tú en el
-  navegador antes de dar nada por definitivo.
+- **Pruebas E2E con Playwright** (`Gimnasio.Web/e2e/`, `npm run e2e`; detalle en
+  `e2e/README.md`): Chromium sin ventana contra `ng serve` y la API real. `arrancar-api.mjs`
+  recrea vacía la BD `GimnasioWebE2E` (rol `gym_e2e`) en el contenedor `gym_db_container` y
+  arranca la API contra ella — nunca la BD de desarrollo; requiere Docker y el puerto 7050
+  libre. Cualquier error de consola del navegador hace fallar la prueba (fixture automático en
+  `apoyo.ts`). `capturas.spec.ts` deja capturas de escritorio y móvil en `test-results/capturas/`.
+  Ojo con los formularios de edición: Angular los rellena de forma asíncrona, hay que esperar
+  el valor (`toHaveValue`) antes de escribir.
 
 ## Convenciones
 
@@ -363,6 +367,19 @@ dominio" arriba:
   `Profesor`); sin datos, crea la clase sin profesor y avisa en el log (decisión del usuario).
 - Web: `/gestion/clases` marca esas clases con la etiqueta "Sin profesor".
 - 4 tests nuevos (`AperturaCalendarioTaskTests`). Total: **89 tests**.
+
+### 2026-10-27 — Prueba de la web en navegador (Playwright)
+- 18 recorridos E2E (auth, socio, gestión como Profesor y Admin, capturas), todos en verde.
+- **Problemas encontrados en la revisión visual, sin arreglar todavía** (siguiente tarea):
+  1. El socio no ve en su calendario qué clases tiene reservadas (sigue saliendo "Reservar";
+     reservar otra vez da error). Solo la vista de staff marca "Reservada".
+  2. Móvil: la barra de navegación no hace wrap y todas las pantallas con sesión desbordan en
+     horizontal (390 px → 422 px socio, 571 px admin); tablas de "Mis reservas" y gestión también.
+  3. Valores de enum crudos en la UI: `Membresia`, `Cancelada_A_Tiempo`, `Cancelada_Tarde` en
+     "Mis reservas"; "Tipo: MemFit" en la ficha de cliente (el perfil dice "Fit").
+  4. El perfil no muestra bonos: un socio solo con bono ve "Sin membresía · Créditos 0".
+  5. Los "Eliminar" (clientes, clases, membresía, bono) no piden confirmación.
+  6. Espaciado en la ficha de cliente (títulos pegados a las tarjetas, "Añadir bono" pegado a la tabla).
 
 ## Pendiente real (no eran bugs)
 
