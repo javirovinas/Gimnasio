@@ -5,8 +5,9 @@
 
 .nav-app__contenido {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1.25rem;
+  gap: 0.6rem 1.25rem;
   padding-top: 0.9rem;
   padding-bottom: 0.9rem;
 }
@@ -22,4 +23,18 @@
 
 .nav-app__salir {
   margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .nav-app__contenido {
+    gap: 0.5rem 1rem;
+  }
+
+  .nav-app__marca {
+    flex-basis: 100%;
+  }
+
+  .nav-app__salir {
+    margin-left: 0;
+  }
 }

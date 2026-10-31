@@ -12,9 +12,25 @@
         <p><strong>Email:</strong> {{ perfil()!.email }}</p>
         <p><strong>Rol:</strong> {{ perfil()!.rol }}</p>
         <p><strong>Membresía:</strong> {{ perfil()!.tipoMembresia ?? 'Sin membresía' }}</p>
-        <p><strong>Créditos disponibles:</strong> {{ perfil()!.creditosDisponibles }}</p>
+        @if (perfil()!.tipoMembresia) {
+          <p><strong>Créditos disponibles:</strong> {{ perfil()!.creditosDisponibles }}</p>
+        }
         @if (perfil()!.vencimientoMembresia) {
           <p><strong>Vence:</strong> {{ perfil()!.vencimientoMembresia | date: 'd MMM yyyy' }}</p>
+        }
+        <p><strong>Bonos:</strong> {{ bonos().length === 0 ? 'Ninguno' : '' }}</p>
+        @if (bonos().length > 0) {
+          <ul class="lista-bonos">
+            @for (bono of bonos(); track bono.id) {
+              <li>
+                {{ bono.sesionesDisponibles }} {{ bono.sesionesDisponibles === 1 ? 'sesión' : 'sesiones' }} · caduca
+                {{ bono.fechaCaducidad | date: 'd MMM yyyy' }}
+                @if (bono.enEspera) {
+                  <span class="etiqueta-estado cancelada" title="Se empezará a usar cuando se agote la membresía">En espera</span>
+                }
+              </li>
+            }
+          </ul>
         }
 
         <button type="button" class="secundario" (click)="editando.set(true)">Editar datos</button>

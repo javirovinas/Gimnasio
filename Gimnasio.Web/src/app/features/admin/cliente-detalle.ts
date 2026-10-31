@@ -11,6 +11,7 @@ import { PerfilUsuarioDto, Rol } from '../../core/models/usuario.models';
 import { MembresiaResumenDto, NombreMembresia } from '../../core/models/membresia.models';
 import { BonoResumenDto } from '../../core/models/bono.models';
 import { ReservaResumenDto } from '../../core/models/reserva.models';
+import { ETIQUETA_ESTADO_RESERVA, ETIQUETA_MEMBRESIA } from '../../core/utils/etiquetas';
 
 @Component({
   imports: [DatePipe, FormsModule, RouterLink],
@@ -26,6 +27,8 @@ export class ClienteDetalle implements OnInit {
   readonly reservas = signal<ReservaResumenDto[]>([]);
   readonly cargando = signal(true);
   readonly mensaje = signal<string | null>(null);
+  readonly etiquetaMembresia = ETIQUETA_MEMBRESIA;
+  readonly etiquetaEstado = ETIQUETA_ESTADO_RESERVA;
 
   editandoPerfil = false;
   nombreEditado = '';

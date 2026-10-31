@@ -91,6 +91,11 @@
   color: var(--color-texto-suave);
 }
 
+.clase-ficha .etiqueta-estado {
+  align-self: flex-start;
+  margin-top: 0.3rem;
+}
+
 .clase-ficha__accion {
   margin-top: 0.3rem;
   font-size: 0.78rem;

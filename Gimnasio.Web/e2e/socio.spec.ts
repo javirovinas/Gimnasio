@@ -21,6 +21,9 @@ test.describe('Socio', () => {
     await ficha.getByRole('button', { name: 'Reservar' }).click();
     await expect(page.locator('.aviso')).toContainText('Reserva creada');
     await expect(ficha).toContainText('1 / 4 plazas');
+    // Su propio calendario marca la clase como reservada en vez de ofrecer reservarla otra vez.
+    await expect(ficha.locator('.etiqueta-estado')).toHaveText('Reservada');
+    await expect(ficha.getByRole('button', { name: 'Reservar' })).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Mis reservas' }).click();
     const fila = page.locator('tbody tr').first();
@@ -29,8 +32,26 @@ test.describe('Socio', () => {
 
     await fila.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.locator('.aviso')).toContainText('crédito devuelto');
-    await expect(fila).toContainText('Cancelada_A_Tiempo');
+    await expect(fila).toContainText('Cancelada a tiempo');
     await expect(fila.getByRole('button', { name: 'Cancelar' })).toHaveCount(0);
+  });
+
+  test('cancela una reserva desde el propio calendario', async ({ page }) => {
+    const socio = await registrar(await contextoApi(), 'cancelacal');
+    const fecha = enDias(3, 16, 25);
+    await gestion.crearClase(fecha, 4);
+    await gestion.darBono(socio.id, 1);
+
+    await entrarPorUI(page, socio.email, socio.password);
+    await irASemanaDe(page, fecha);
+    const ficha = fichaClase(page, fecha);
+    await ficha.getByRole('button', { name: 'Reservar' }).click();
+    await expect(ficha.locator('.etiqueta-estado')).toHaveText('Reservada');
+
+    await ficha.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page.locator('.aviso')).toContainText('crédito devuelto');
+    await expect(ficha).toContainText('0 / 4 plazas');
+    await expect(ficha.getByRole('button', { name: 'Reservar' })).toBeEnabled();
   });
 
   test('sin créditos, reservar muestra el motivo y no ocupa plaza', async ({ page }) => {
@@ -103,5 +124,29 @@ test.describe('Socio', () => {
     await expect(tarjeta).toContainText('699888777');
     await page.reload();
     await expect(tarjeta).toContainText('Nombre Cambiado');
+  });
+
+  test('el perfil muestra sus bonos, también los que están en espera', async ({ page }) => {
+    const api = await contextoApi();
+    const soloBono = await registrar(api, 'solobono');
+    await gestion.darBono(soloBono.id, 3);
+
+    await entrarPorUI(page, soloBono.email, soloBono.password);
+    await page.getByRole('link', { name: 'Perfil' }).click();
+    const tarjeta = page.locator('.tarjeta-perfil');
+    await expect(tarjeta).toContainText('Sin membresía');
+    await expect(tarjeta).not.toContainText('Créditos disponibles');
+    await expect(tarjeta.locator('.lista-bonos li')).toHaveCount(1);
+    await expect(tarjeta.locator('.lista-bonos li')).toContainText('3 sesiones');
+    await expect(tarjeta.locator('.lista-bonos .etiqueta-estado')).toHaveCount(0);
+
+    const conAmbos = await registrar(api, 'ambos');
+    await gestion.darMembresia(conAmbos.id, 4);
+    await gestion.darBono(conAmbos.id, 1);
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await entrarPorUI(page, conAmbos.email, conAmbos.password);
+    await page.getByRole('link', { name: 'Perfil' }).click();
+    await expect(tarjeta.locator('.lista-bonos li')).toContainText('1 sesión');
+    await expect(tarjeta.locator('.lista-bonos .etiqueta-estado')).toHaveText('En espera');
   });
 });

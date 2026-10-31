@@ -1,6 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { AuthService } from '../core/services/auth.service';
 import { ClasesService } from '../core/services/clases.service';
 import { ReservasService } from '../core/services/reservas.service';
@@ -24,14 +25,15 @@ export class Calendario implements OnInit {
   readonly dias = signal<DiaCalendario[]>([]);
   readonly cargando = signal(true);
   readonly mensaje = signal<string | null>(null);
-  readonly reservandoId = signal<number | null>(null);
+  /** Clase sobre la que hay una reserva o cancelación en curso. */
+  readonly enCursoId = signal<number | null>(null);
   readonly inicioSemana = signal<Date>(this.lunesDeLaSemana(new Date()));
 
   /** Solo Admin/Profesor pueden mirar el calendario de otro usuario; para un Socio esto nunca se rellena. */
   readonly usuarios = signal<PerfilUsuarioDto[]>([]);
-  readonly cargandoReservasAjenas = signal(false);
   usuarioSeleccionadoId: number | 'yo' = 'yo';
-  private clasesReservadasPorUsuarioAjeno = new Set<number>();
+  /** Reservas activas del usuario que se está mirando: claseId → reservaId. */
+  private readonly reservasActivas = signal(new Map<number, number>());
 
   constructor(
     readonly authService: AuthService,
@@ -64,8 +66,19 @@ export class Calendario implements OnInit {
     fin.setDate(inicio.getDate() + 6);
     fin.setHours(23, 59, 59, 0);
 
-    this.clasesService.calendario(fechaLocalIso(inicio), fechaLocalIso(fin)).subscribe({
-      next: (clases) => {
+    const reservas =
+      this.usuarioSeleccionadoId === 'yo'
+        ? this.reservasService.misReservas()
+        : this.reservasService.porUsuario(this.usuarioSeleccionadoId);
+
+    forkJoin({
+      clases: this.clasesService.calendario(fechaLocalIso(inicio), fechaLocalIso(fin)),
+      reservas,
+    }).subscribe({
+      next: ({ clases, reservas }) => {
+        this.reservasActivas.set(
+          new Map(reservas.filter((r) => r.estadoReserva === 'Activa').map((r) => [r.claseId, r.id])),
+        );
         this.agruparPorDia(clases);
         this.cargando.set(false);
       },
@@ -120,21 +133,7 @@ export class Calendario implements OnInit {
 
   cambiarUsuarioSeleccionado(): void {
     this.mensaje.set(null);
-    if (this.usuarioSeleccionadoId === 'yo') {
-      this.clasesReservadasPorUsuarioAjeno = new Set();
-      return;
-    }
-
-    this.cargandoReservasAjenas.set(true);
-    this.reservasService.porUsuario(this.usuarioSeleccionadoId).subscribe({
-      next: (reservas) => {
-        this.clasesReservadasPorUsuarioAjeno = new Set(
-          reservas.filter((r) => r.estadoReserva === 'Activa').map((r) => r.claseId),
-        );
-        this.cargandoReservasAjenas.set(false);
-      },
-      error: () => this.cargandoReservasAjenas.set(false),
-    });
+    this.cargarSemana();
   }
 
   /** true si se está mirando el calendario propio (nadie seleccionado en el desplegable). */
@@ -142,23 +141,33 @@ export class Calendario implements OnInit {
     return this.usuarioSeleccionadoId === 'yo';
   }
 
-  tieneReservaElUsuarioSeleccionado(clase: ClaseResumenDto): boolean {
-    return this.clasesReservadasPorUsuarioAjeno.has(clase.id);
+  estaReservada(clase: ClaseResumenDto): boolean {
+    return this.reservasActivas().has(clase.id);
   }
 
   reservar(clase: ClaseResumenDto): void {
-    this.mensaje.set(null);
-    this.reservandoId.set(clase.id);
+    this.ejecutar(clase, this.reservasService.crear(clase.id), 'No se ha podido crear la reserva');
+  }
 
-    this.reservasService.crear(clase.id).subscribe({
+  cancelar(clase: ClaseResumenDto): void {
+    const reservaId = this.reservasActivas().get(clase.id);
+    if (reservaId === undefined) return;
+    this.ejecutar(clase, this.reservasService.cancelar(reservaId), 'No se ha podido cancelar la reserva');
+  }
+
+  private ejecutar(clase: ClaseResumenDto, peticion: ReturnType<ReservasService['crear']>, errorPorDefecto: string): void {
+    this.mensaje.set(null);
+    this.enCursoId.set(clase.id);
+
+    peticion.subscribe({
       next: (respuesta) => {
         this.mensaje.set(respuesta.mensaje);
-        this.reservandoId.set(null);
+        this.enCursoId.set(null);
         this.cargarSemana();
       },
       error: (err) => {
-        this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido crear la reserva');
-        this.reservandoId.set(null);
+        this.mensaje.set(err?.error?.mensaje ?? errorPorDefecto);
+        this.enCursoId.set(null);
       },
     });
   }

@@ -122,6 +122,7 @@ test.describe('Gestión de clientes como Admin', () => {
     await page.getByRole('button', { name: 'Crear', exact: true }).click();
     await expect(page.locator('.aviso')).toContainText('Membresía creada');
     await expect(page.getByText('Créditos: 10 / 10')).toBeVisible();
+    await expect(page.getByText('Tipo: Fit')).toBeVisible();
 
     // Bono comprado con membresía activa → en espera
     await page.getByRole('button', { name: 'Añadir bono' }).click();

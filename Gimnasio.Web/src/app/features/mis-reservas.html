@@ -25,8 +25,8 @@
           <tr>
             <td>{{ reserva.fechaClase | date: 'EEE d MMM, HH:mm' }}</td>
             <td>{{ reserva.fechaReserva | date: 'd MMM, HH:mm' }}</td>
-            <td>{{ reserva.tipoCreditoUsado }}</td>
-            <td><span class="etiqueta-estado" [class]="claseEstado(reserva)">{{ reserva.estadoReserva }}</span></td>
+            <td>{{ etiquetaCredito[reserva.tipoCreditoUsado] }}</td>
+            <td><span class="etiqueta-estado" [class]="claseEstado(reserva)">{{ etiquetaEstado[reserva.estadoReserva] }}</span></td>
             <td>
               @if (reserva.estadoReserva === 'Activa') {
                 <button

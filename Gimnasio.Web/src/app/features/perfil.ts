@@ -1,7 +1,9 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { BonosService } from '../core/services/bonos.service';
 import { UsuariosService } from '../core/services/usuarios.service';
+import { BonoResumenDto } from '../core/models/bono.models';
 import { PerfilUsuarioDto } from '../core/models/usuario.models';
 
 @Component({
@@ -12,6 +14,7 @@ import { PerfilUsuarioDto } from '../core/models/usuario.models';
 })
 export class Perfil implements OnInit {
   readonly perfil = signal<PerfilUsuarioDto | null>(null);
+  readonly bonos = signal<BonoResumenDto[]>([]);
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly mensaje = signal<string | null>(null);
@@ -20,7 +23,10 @@ export class Perfil implements OnInit {
   nombre = '';
   telefono = '';
 
-  constructor(private readonly usuariosService: UsuariosService) {}
+  constructor(
+    private readonly usuariosService: UsuariosService,
+    private readonly bonosService: BonosService,
+  ) {}
 
   ngOnInit(): void {
     this.usuariosService.miPerfil().subscribe({
@@ -32,6 +38,7 @@ export class Perfil implements OnInit {
       },
       error: () => this.cargando.set(false),
     });
+    this.bonosService.misBonos().subscribe((bonos) => this.bonos.set(bonos));
   }
 
   guardar(): void {

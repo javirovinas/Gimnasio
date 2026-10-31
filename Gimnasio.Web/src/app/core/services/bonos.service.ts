@@ -9,6 +9,10 @@ import { MensajeDto } from '../models/reserva.models';
 export class BonosService {
   constructor(private readonly http: HttpClient) {}
 
+  misBonos(): Observable<BonoResumenDto[]> {
+    return this.http.get<BonoResumenDto[]>(`${environment.apiUrl}/bonos/mis-bonos`);
+  }
+
   porUsuario(usuarioId: number): Observable<BonoResumenDto[]> {
     return this.http.get<BonoResumenDto[]>(`${environment.apiUrl}/bonos/usuario/${usuarioId}`);
   }

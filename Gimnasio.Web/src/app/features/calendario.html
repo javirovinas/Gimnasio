@@ -28,7 +28,7 @@
     <p class="aviso">{{ mensaje() }}</p>
   }
 
-  @if (cargando() || cargandoReservasAjenas()) {
+  @if (cargando()) {
     <p>Cargando…</p>
   } @else {
     <div class="semana-calendario">
@@ -49,14 +49,26 @@
                 <p class="clase-ficha__profesor">{{ clase.profesores.length ? clase.profesores.map(p => p.nombre).join(', ') : 'Sin profesor' }}</p>
                 <p class="clase-ficha__plazas">{{ clase.plazasOcupadas }} / {{ clase.aforoMaximo }} plazas</p>
 
-                @if (esMiPropioCalendario()) {
+                @if (estaReservada(clase)) {
+                  <span class="etiqueta-estado activa">Reservada</span>
+                  @if (esMiPropioCalendario()) {
+                    <button
+                      type="button"
+                      class="clase-ficha__accion secundario"
+                      [disabled]="enCursoId() === clase.id"
+                      (click)="cancelar(clase)"
+                    >
+                      {{ enCursoId() === clase.id ? 'Cancelando…' : 'Cancelar' }}
+                    </button>
+                  }
+                } @else if (esMiPropioCalendario()) {
                   <button
                     type="button"
                     class="clase-ficha__accion"
-                    [disabled]="clase.plazasDisponibles === 0 || reservandoId() === clase.id"
+                    [disabled]="clase.plazasDisponibles === 0 || enCursoId() === clase.id"
                     (click)="reservar(clase)"
                   >
-                    @if (reservandoId() === clase.id) {
+                    @if (enCursoId() === clase.id) {
                       Reservando…
                     } @else if (clase.plazasDisponibles === 0) {
                       Llena
@@ -64,8 +76,6 @@
                       Reservar
                     }
                   </button>
-                } @else if (tieneReservaElUsuarioSeleccionado(clase)) {
-                  <span class="etiqueta-estado activa">Reservada</span>
                 }
               </div>
             }

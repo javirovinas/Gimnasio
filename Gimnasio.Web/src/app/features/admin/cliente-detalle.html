@@ -52,7 +52,7 @@
         @if (membresia()!.enEspera) {
           <p class="aviso"><span class="etiqueta-estado cancelada">En espera</span> Empezará cuando se agote el bono; las fechas del periodo son provisionales.</p>
         }
-        <p><strong>Tipo:</strong> {{ membresia()!.nombreMembresia }}</p>
+        <p><strong>Tipo:</strong> {{ etiquetaMembresia[membresia()!.nombreMembresia] }}</p>
         <p><strong>Ilimitada:</strong> {{ membresia()!.esIlimitada ? 'Sí' : 'No' }}</p>
         @if (!membresia()!.esIlimitada) {
           <p><strong>Créditos:</strong> {{ membresia()!.creditosDisponibles }} / {{ membresia()!.creditosTotalesPeriodo }}</p>
@@ -161,7 +161,7 @@
           @for (reserva of reservas(); track reserva.id) {
             <tr>
               <td>{{ reserva.fechaClase | date: 'EEE d MMM, HH:mm' }}</td>
-              <td>{{ reserva.estadoReserva }}</td>
+              <td>{{ etiquetaEstado[reserva.estadoReserva] }}</td>
               <td>
                 @if (reserva.estadoReserva === 'Activa') {
                   <button type="button" class="peligro" (click)="cancelarReserva(reserva)">Cancelar</button>

@@ -369,17 +369,20 @@ dominio" arriba:
 - 4 tests nuevos (`AperturaCalendarioTaskTests`). Total: **89 tests**.
 
 ### 2026-10-27 — Prueba de la web en navegador (Playwright)
-- 18 recorridos E2E (auth, socio, gestión como Profesor y Admin, capturas), todos en verde.
-- **Problemas encontrados en la revisión visual, sin arreglar todavía** (siguiente tarea):
-  1. El socio no ve en su calendario qué clases tiene reservadas (sigue saliendo "Reservar";
-     reservar otra vez da error). Solo la vista de staff marca "Reservada".
-  2. Móvil: la barra de navegación no hace wrap y todas las pantallas con sesión desbordan en
-     horizontal (390 px → 422 px socio, 571 px admin); tablas de "Mis reservas" y gestión también.
-  3. Valores de enum crudos en la UI: `Membresia`, `Cancelada_A_Tiempo`, `Cancelada_Tarde` en
-     "Mis reservas"; "Tipo: MemFit" en la ficha de cliente (el perfil dice "Fit").
-  4. El perfil no muestra bonos: un socio solo con bono ve "Sin membresía · Créditos 0".
-  5. Los "Eliminar" (clientes, clases, membresía, bono) no piden confirmación.
-  6. Espaciado en la ficha de cliente (títulos pegados a las tarjetas, "Añadir bono" pegado a la tabla).
+- 22 recorridos E2E (auth, socio, gestión como Profesor y Admin, móvil, capturas), todos en verde.
+- Problemas encontrados en la revisión visual (con pruebas E2E que los cubren tras el arreglo):
+  1. ~~El socio no veía en su calendario qué clases tenía reservadas.~~ **Arreglado 2026-10-31**:
+     el calendario carga siempre las reservas activas del usuario mirado (`mis-reservas` o
+     `usuario/{id}`) junto con las clases; en el propio muestra "Reservada" + botón "Cancelar".
+  2. ~~Móvil: desbordamiento horizontal.~~ **Arreglado**: la nav hace wrap y, por debajo de
+     640 px, `.tabla` se desplaza dentro de su marco (`movil.spec.ts` comprueba scrollWidth).
+  3. ~~Enums crudos en la UI.~~ **Arreglado**: textos en `core/utils/etiquetas.ts`
+     (`ETIQUETA_MEMBRESIA`, `ETIQUETA_ESTADO_RESERVA`, `ETIQUETA_CREDITO_USADO`).
+  4. ~~El perfil no mostraba bonos.~~ **Arreglado**: lista de bonos (vía `bonos/mis-bonos`) con
+     "En espera"; "Créditos disponibles" solo se muestra si hay membresía.
+  5. Los "Eliminar" (clientes, clases, membresía, bono) no piden confirmación. **Pendiente.**
+  6. Espaciado en la ficha de cliente (títulos pegados a las tarjetas, "Añadir bono" pegado a la
+     tabla). **Pendiente.**
 
 ## Pendiente real (no eran bugs)
 
