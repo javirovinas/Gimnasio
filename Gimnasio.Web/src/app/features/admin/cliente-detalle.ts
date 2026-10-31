@@ -11,6 +11,7 @@ import { PerfilUsuarioDto, Rol } from '../../core/models/usuario.models';
 import { MembresiaResumenDto, NombreMembresia } from '../../core/models/membresia.models';
 import { BonoResumenDto } from '../../core/models/bono.models';
 import { ReservaResumenDto } from '../../core/models/reserva.models';
+import { fechaLocalIso } from '../../core/utils/fecha.util';
 import { ETIQUETA_ESTADO_RESERVA, ETIQUETA_MEMBRESIA, claseEstadoReserva } from '../../core/utils/etiquetas';
 
 @Component({
@@ -36,6 +37,8 @@ export class ClienteDetalle implements OnInit {
   telefonoEditado = '';
 
   mostrarFormMembresia = false;
+  /** Membresía que se está editando (la actual o la renovación); null al crear o renovar. */
+  membresiaEditada: MembresiaResumenDto | null = null;
   nombreMembresia: NombreMembresia = 'MemFit';
   esIlimitada = false;
   creditosTotalesPeriodo = 8;
@@ -124,34 +127,53 @@ export class ClienteDetalle implements OnInit {
     });
   }
 
+  caducada(membresia: MembresiaResumenDto): boolean {
+    return !membresia.enEspera && new Date(membresia.fechaFinPeriodo) < new Date();
+  }
+
+  /** Alta o renovación: propone el mismo tipo y créditos que la actual, un mes desde que acabe. */
   iniciarCreacionMembresia(): void {
-    this.nombreMembresia = 'MemFit';
-    this.esIlimitada = false;
-    this.creditosTotalesPeriodo = 8;
-    this.creditosDisponibles = 8;
-    this.fechaInicioPeriodo = '';
-    this.fechaFinPeriodo = '';
+    const actual = this.membresia();
+    const inicio = actual && !this.caducada(actual) ? new Date(actual.fechaFinPeriodo) : new Date();
+    const fin = new Date(inicio);
+    fin.setMonth(fin.getMonth() + 1);
+
+    this.membresiaEditada = null;
+    this.nombreMembresia = actual?.nombreMembresia ?? 'MemFit';
+    this.esIlimitada = actual?.esIlimitada ?? false;
+    this.creditosTotalesPeriodo = actual?.creditosTotalesPeriodo ?? 8;
+    this.creditosDisponibles = this.creditosTotalesPeriodo;
+    this.fechaInicioPeriodo = fechaLocalIso(inicio).slice(0, 10);
+    this.fechaFinPeriodo = fechaLocalIso(fin).slice(0, 10);
     this.mostrarFormMembresia = true;
   }
 
-  iniciarEdicionMembresia(): void {
-    const actual = this.membresia();
-    if (!actual) return;
-
-    this.nombreMembresia = actual.nombreMembresia;
-    this.esIlimitada = actual.esIlimitada;
-    this.creditosTotalesPeriodo = actual.creditosTotalesPeriodo ?? 8;
-    this.creditosDisponibles = actual.creditosDisponibles ?? 0;
-    this.fechaInicioPeriodo = actual.fechaInicioPeriodo.slice(0, 10);
-    this.fechaFinPeriodo = actual.fechaFinPeriodo.slice(0, 10);
+  iniciarEdicionMembresia(membresia: MembresiaResumenDto): void {
+    this.membresiaEditada = membresia;
+    this.nombreMembresia = membresia.nombreMembresia;
+    this.esIlimitada = membresia.esIlimitada;
+    this.creditosTotalesPeriodo = membresia.creditosTotalesPeriodo ?? 8;
+    this.creditosDisponibles = membresia.creditosDisponibles ?? 0;
+    this.fechaInicioPeriodo = membresia.fechaInicioPeriodo.slice(0, 10);
+    this.fechaFinPeriodo = membresia.fechaFinPeriodo.slice(0, 10);
     this.mostrarFormMembresia = true;
+  }
+
+  private recargarMembresiaYBonos(): void {
+    this.membresiasService.porUsuario(this.usuarioId).subscribe({
+      next: (m) => this.membresia.set(m),
+      error: () => this.membresia.set(null),
+    });
+    // Si se ha agotado o borrado la membresía, los bonos en espera habrán arrancado.
+    this.bonosService.porUsuario(this.usuarioId).subscribe((b) => this.bonos.set(b));
   }
 
   guardarMembresia(): void {
     this.mensaje.set(null);
-    const membresiaActual = this.membresia();
+    const editada = this.membresiaEditada;
 
-    if (membresiaActual == null) {
+    if (editada == null) {
+      const renovando = this.membresia() != null && !this.caducada(this.membresia()!);
       this.membresiasService
         .crear({
           usuarioId: this.usuarioId,
@@ -163,11 +185,15 @@ export class ClienteDetalle implements OnInit {
         })
         .subscribe({
           next: (m) => {
-            this.membresia.set(m);
             this.mostrarFormMembresia = false;
             this.mensaje.set(
-              m.enEspera ? 'Membresía creada en espera: su periodo empezará cuando se agote el bono' : 'Membresía creada',
+              renovando
+                ? `Membresía renovada: empezará el ${new Date(m.fechaInicioPeriodo).toLocaleDateString('es')}, cuando acabe la actual`
+                : m.enEspera
+                  ? 'Membresía creada en espera: su periodo empezará cuando se agote el bono'
+                  : 'Membresía creada',
             );
+            this.recargarMembresiaYBonos();
           },
           error: (err) => this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido crear la membresía'),
         });
@@ -175,7 +201,7 @@ export class ClienteDetalle implements OnInit {
     }
 
     this.membresiasService
-      .actualizar(membresiaActual.id, {
+      .actualizar(editada.id, {
         nombreMembresia: this.nombreMembresia,
         esIlimitada: this.esIlimitada,
         creditosTotalesPeriodo: this.esIlimitada ? undefined : this.creditosTotalesPeriodo,
@@ -187,24 +213,25 @@ export class ClienteDetalle implements OnInit {
         next: (respuesta) => {
           this.mostrarFormMembresia = false;
           this.mensaje.set(respuesta.mensaje);
-          this.membresiasService.porUsuario(this.usuarioId).subscribe((m) => this.membresia.set(m));
-          // Si se ha agotado la membresía, los bonos en espera habrán arrancado.
-          this.bonosService.porUsuario(this.usuarioId).subscribe((b) => this.bonos.set(b));
+          this.recargarMembresiaYBonos();
         },
         error: (err) => this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido actualizar la membresía'),
       });
   }
 
-  eliminarMembresia(): void {
-    const membresia = this.membresia();
-    if (!membresia) return;
-    if (!confirm('¿Eliminar la membresía de este cliente? No se puede deshacer.')) return;
+  eliminarMembresia(membresia: MembresiaResumenDto): void {
+    const esRenovacion = membresia.id === this.membresia()?.renovacion?.id;
+    const pregunta = esRenovacion
+      ? '¿Eliminar la renovación pendiente? No se puede deshacer.'
+      : this.membresia()?.renovacion
+        ? '¿Eliminar la membresía actual? La renovación empezará ya. No se puede deshacer.'
+        : '¿Eliminar la membresía de este cliente? No se puede deshacer.';
+    if (!confirm(pregunta)) return;
 
     this.membresiasService.eliminar(membresia.id).subscribe({
       next: () => {
-        this.membresia.set(null);
-        this.mensaje.set('Membresía eliminada');
-        this.bonosService.porUsuario(this.usuarioId).subscribe((b) => this.bonos.set(b));
+        this.mensaje.set(esRenovacion ? 'Renovación eliminada' : 'Membresía eliminada');
+        this.recargarMembresiaYBonos();
       },
       error: (err) => this.mensaje.set(err?.error?.mensaje ?? 'No se ha podido eliminar la membresía'),
     });

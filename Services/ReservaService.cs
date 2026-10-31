@@ -43,8 +43,10 @@ namespace Gimnasio.Services
             // Lo que estaba en espera tras una membresía o bono ya agotados pasa a estar activo.
             await ColaCreditos.ActivarEnEsperaAsync(_context, userId, currentTime);
 
-            var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == userId && !m.EnEspera
-                && m.FechaInicioPeriodo <= currentTime && m.FechaFinPeriodo >= currentTime);
+            var membresia = await _context.Membresias
+                .Where(m => m.UsuarioId == userId && !m.EnEspera && m.FechaInicioPeriodo <= currentTime && m.FechaFinPeriodo >= currentTime)
+                .OrderBy(m => m.FechaInicioPeriodo)
+                .FirstOrDefaultAsync();
             var bono = await _context.Bonos
                 .Where(b => b.UsuarioId == userId && !b.EnEspera && b.FechaCaducidad >= currentTime && b.SesionesDisponibles > 0)
                 .OrderBy(b => b.FechaCaducidad)
@@ -139,8 +141,11 @@ namespace Gimnasio.Services
             var currentTime = DateTime.Now;
             if (reserva.TipoCreditoUsado == TipoCreditoUsado.Membresia)
             {
-                var membresia = await _context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == reserva.UsuarioId && !m.EnEspera
-                    && m.FechaInicioPeriodo <= currentTime && m.FechaFinPeriodo >= currentTime);
+                var membresia = await _context.Membresias
+                    .Where(m => m.UsuarioId == reserva.UsuarioId && !m.EnEspera
+                        && m.FechaInicioPeriodo <= currentTime && m.FechaFinPeriodo >= currentTime)
+                    .OrderBy(m => m.FechaInicioPeriodo)
+                    .FirstOrDefaultAsync();
                 if (membresia != null) membresia.CreditosDisponibles++;
             }
             else if (reserva.TipoCreditoUsado == TipoCreditoUsado.Bono)

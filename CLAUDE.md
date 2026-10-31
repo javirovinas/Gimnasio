@@ -144,6 +144,28 @@ vigente queda `EnEspera = true` y no se usa para reservar.
 - Si se devuelve un crédito de membresía tras haber arrancado ya el bono, ambos quedan activos y
   se gasta primero la membresía (orden de `CrearReservaAsync`).
 
+### Renovación de membresía (2026-10-31)
+
+Decisión del usuario: renovar = **crear una membresía nueva** (el socio ha pagado y elige tipo)
+sobre la anterior. Usuario–Membresía pasa de 1:1 a **1:N** (migración `MembresiasConRenovacion`:
+el índice de `UsuarioId` deja de ser único), pero en la práctica hay como mucho dos filas:
+- **Actual** = `ColaCreditos.MembresiaActual`: la primera (por inicio) cuyo periodo no ha
+  terminado o que está en espera; si todas terminaron, la última.
+- **Renovación** = `ColaCreditos.Renovacion`: la posterior a la actual.
+- `CrearAsync`: actual caducada (fin < ahora) → se borra y la nueva la sustituye. Actual aún en
+  su periodo → la nueva es renovación: `inicio = max(dto.inicio, actual.fin)`, conserva la
+  duración, sin `EnEspera`. Decisión: **empieza al acabar el periodo**, aunque la actual se haya
+  quedado antes sin créditos. Rechaza si ya hay renovación o si la actual está en espera de un bono.
+- `ActivarEnEsperaAsync` borra las membresías anteriores a la actual (la vieja desaparece en
+  cuanto empieza la renovación); como lo llama `CrearReservaAsync`, se gasta ya la renovación.
+- Editar el fin de la actual arrastra el inicio de la renovación; la renovación no puede empezar
+  antes de que acabe la actual. Borrar la actual con renovación pendiente la hace empezar ya.
+- Perfil: `TipoRenovacion`/`InicioRenovacion`. Web: botón "Renovar membresía" (propone mismo
+  tipo/créditos, un mes desde que acabe la actual), tarjeta de la renovación y etiqueta "Caducada".
+- Caso límite sin resolver: si la actual se queda sin créditos, el socio gasta un bono, y luego
+  empieza la renovación, membresía y bono quedan activos a la vez (se gasta primero la membresía;
+  el bono no desplaza su caducidad).
+
 ### Reglas de negocio (en `ReservaService`)
 
 - **Crear reserva**: transacción + `SELECT ... FOR UPDATE` sobre la clase → valida clase no pasada →

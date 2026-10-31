@@ -82,6 +82,36 @@ public class CrearReservaIntegrationTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task Al_reservar_tras_acabar_el_periodo_se_gasta_la_renovacion_y_se_borra_la_vieja()
+    {
+        await using var ctx = _fixture.CreateContext();
+        var usuario = NuevoUsuario("renovada");
+        var clase = new Clase { FechaHora = DateTime.Now.AddHours(48), AforoMaximo = 5 };
+        ctx.AddRange(usuario, clase);
+        await ctx.SaveChangesAsync();
+        var hoy = DateTime.Today;
+        ctx.Membresias.AddRange(
+            new Membresia
+            {
+                UsuarioId = usuario.Id, NombreMembresia = NombreMembresia.MemFit, CreditosDisponibles = 5,
+                FechaInicioPeriodo = hoy.AddDays(-31), FechaFinPeriodo = hoy.AddDays(-1)
+            },
+            new Membresia
+            {
+                UsuarioId = usuario.Id, NombreMembresia = NombreMembresia.MemPro, CreditosDisponibles = 12,
+                FechaInicioPeriodo = hoy.AddDays(-1), FechaFinPeriodo = hoy.AddDays(29)
+            });
+        await ctx.SaveChangesAsync();
+
+        var (success, message) = await new ReservaService(ctx).CrearReservaAsync(usuario.Id, clase.Id);
+
+        Assert.True(success, message);
+        var restante = await ctx.Membresias.SingleAsync(m => m.UsuarioId == usuario.Id);
+        Assert.Equal(NombreMembresia.MemPro, restante.NombreMembresia);
+        Assert.Equal(11, restante.CreditosDisponibles);
+    }
+
+    [Fact]
     public async Task Rechaza_una_clase_que_ya_ha_comenzado()
     {
         await using var ctx = _fixture.CreateContext();

@@ -125,8 +125,7 @@ namespace Gimnasio.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UsuarioId")
-                        .IsUnique();
+                    b.HasIndex("UsuarioId");
 
                     b.ToTable("Membresias");
                 });
@@ -273,8 +272,8 @@ namespace Gimnasio.Migrations
             modelBuilder.Entity("Gimnasio.Models.Membresia", b =>
                 {
                     b.HasOne("Gimnasio.Models.Usuario", "Usuario")
-                        .WithOne("Membresia")
-                        .HasForeignKey("Gimnasio.Models.Membresia", "UsuarioId")
+                        .WithMany("Membresias")
+                        .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -320,7 +319,7 @@ namespace Gimnasio.Migrations
                 {
                     b.Navigation("Bonos");
 
-                    b.Navigation("Membresia");
+                    b.Navigation("Membresias");
 
                     b.Navigation("RefreshTokens");
 

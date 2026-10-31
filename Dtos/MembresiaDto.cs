@@ -34,5 +34,7 @@ namespace Gimnasio.Dtos
         public DateTime FechaInicioPeriodo { get; set; }
         public DateTime FechaFinPeriodo { get; set; }
         public bool EnEspera { get; set; }
+        // Solo en la membresía actual: la renovación que empezará cuando acabe.
+        public MembresiaResumenDto? Renovacion { get; set; }
     }
 }

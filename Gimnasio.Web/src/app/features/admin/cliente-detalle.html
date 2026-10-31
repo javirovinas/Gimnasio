@@ -47,24 +47,14 @@
     </div>
 
     <h2>Membresía</h2>
-    @if (membresia() && !mostrarFormMembresia) {
-      <div class="tarjeta-perfil">
-        @if (membresia()!.enEspera) {
-          <p class="aviso"><span class="etiqueta-estado cancelada">En espera</span> Empezará cuando se agote el bono; las fechas del periodo son provisionales.</p>
-        }
-        <p><strong>Tipo:</strong> {{ etiquetaMembresia[membresia()!.nombreMembresia] }}</p>
-        <p><strong>Ilimitada:</strong> {{ membresia()!.esIlimitada ? 'Sí' : 'No' }}</p>
-        @if (!membresia()!.esIlimitada) {
-          <p><strong>Créditos:</strong> {{ membresia()!.creditosDisponibles }} / {{ membresia()!.creditosTotalesPeriodo }}</p>
-        }
-        <p><strong>Periodo:</strong> {{ membresia()!.fechaInicioPeriodo | date: 'd MMM yyyy' }} – {{ membresia()!.fechaFinPeriodo | date: 'd MMM yyyy' }}</p>
-        <button type="button" class="secundario" (click)="iniciarEdicionMembresia()">Editar</button>
-        <button type="button" class="peligro" (click)="eliminarMembresia()">Eliminar membresía</button>
-      </div>
-    } @else if (!membresia() && !mostrarFormMembresia) {
-      <p>Sin membresía. <button type="button" class="secundario" (click)="iniciarCreacionMembresia()">Crear membresía</button></p>
-    } @else {
+    @if (mostrarFormMembresia) {
       <form class="formulario-en-linea" (ngSubmit)="guardarMembresia()">
+        @if (!membresiaEditada && membresia() && !caducada(membresia()!)) {
+          <p class="aviso formulario-en-linea__nota">
+            Renovación: empezará cuando acabe la membresía actual ({{ membresia()!.fechaFinPeriodo | date: 'd MMM yyyy' }}),
+            con la duración indicada. Hasta entonces se siguen gastando los créditos que le quedan.
+          </p>
+        }
         <label>
           Tipo
           <select name="nombreMembresia" [(ngModel)]="nombreMembresia">
@@ -83,7 +73,7 @@
             Créditos del periodo
             <input type="number" name="creditosTotalesPeriodo" [(ngModel)]="creditosTotalesPeriodo" min="1" />
           </label>
-          @if (membresia()) {
+          @if (membresiaEditada) {
             <label>
               Créditos disponibles ahora
               <input type="number" name="creditosDisponibles" [(ngModel)]="creditosDisponibles" min="0" />
@@ -98,9 +88,45 @@
           Fin
           <input type="date" name="fechaFinPeriodo" [(ngModel)]="fechaFinPeriodo" required />
         </label>
-        <button type="submit">{{ membresia() ? 'Guardar cambios' : 'Crear' }}</button>
+        <button type="submit">{{ membresiaEditada ? 'Guardar cambios' : 'Crear' }}</button>
         <button type="button" class="secundario" (click)="mostrarFormMembresia = false">Cancelar</button>
       </form>
+    } @else if (membresia()) {
+      <div class="tarjeta-perfil">
+        @if (membresia()!.enEspera) {
+          <p class="aviso"><span class="etiqueta-estado cancelada">En espera</span> Empezará cuando se agote el bono; las fechas del periodo son provisionales.</p>
+        } @else if (caducada(membresia()!)) {
+          <p><span class="etiqueta-estado penalizada">Caducada</span></p>
+        }
+        <p><strong>Tipo:</strong> {{ etiquetaMembresia[membresia()!.nombreMembresia] }}</p>
+        <p><strong>Ilimitada:</strong> {{ membresia()!.esIlimitada ? 'Sí' : 'No' }}</p>
+        @if (!membresia()!.esIlimitada) {
+          <p><strong>Créditos:</strong> {{ membresia()!.creditosDisponibles }} / {{ membresia()!.creditosTotalesPeriodo }}</p>
+        }
+        <p><strong>Periodo:</strong> {{ membresia()!.fechaInicioPeriodo | date: 'd MMM yyyy' }} – {{ membresia()!.fechaFinPeriodo | date: 'd MMM yyyy' }}</p>
+        <button type="button" class="secundario" (click)="iniciarEdicionMembresia(membresia()!)">Editar</button>
+        <button type="button" class="peligro" (click)="eliminarMembresia(membresia()!)">Eliminar membresía</button>
+        @if (!membresia()!.renovacion && !membresia()!.enEspera) {
+          <button type="button" (click)="iniciarCreacionMembresia()">Renovar membresía</button>
+        }
+      </div>
+
+      @if (membresia()!.renovacion; as renovacion) {
+        <div class="tarjeta-perfil tarjeta-renovacion">
+          <p><span class="etiqueta-estado activa">Renovación</span> Empieza cuando acaba la actual.</p>
+          <p><strong>Tipo:</strong> {{ etiquetaMembresia[renovacion.nombreMembresia] }}</p>
+          @if (!renovacion.esIlimitada) {
+            <p><strong>Créditos:</strong> {{ renovacion.creditosTotalesPeriodo }}</p>
+          } @else {
+            <p><strong>Ilimitada:</strong> Sí</p>
+          }
+          <p><strong>Periodo:</strong> {{ renovacion.fechaInicioPeriodo | date: 'd MMM yyyy' }} – {{ renovacion.fechaFinPeriodo | date: 'd MMM yyyy' }}</p>
+          <button type="button" class="secundario" (click)="iniciarEdicionMembresia(renovacion)">Editar</button>
+          <button type="button" class="peligro" (click)="eliminarMembresia(renovacion)">Eliminar renovación</button>
+        </div>
+      }
+    } @else {
+      <p>Sin membresía. <button type="button" class="secundario" (click)="iniciarCreacionMembresia()">Crear membresía</button></p>
     }
 
     <h2>Bonos</h2>

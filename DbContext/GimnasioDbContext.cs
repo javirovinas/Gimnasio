@@ -58,11 +58,11 @@ public class GimnasioDbContext : DbContext
             .HasConversion<string>()
             .HasMaxLength(16);
 
-        // Un usuario tiene como mucho una membresía.
+        // La membresía actual y, si se ha renovado antes de que acabe, la siguiente.
         modelBuilder.Entity<Usuario>()
-            .HasOne(u => u.Membresia)
+            .HasMany(u => u.Membresias)
             .WithOne(m => m.Usuario)
-            .HasForeignKey<Membresia>(m => m.UsuarioId);
+            .HasForeignKey(m => m.UsuarioId);
 
         modelBuilder.Entity<Usuario>()
             .HasMany(u => u.Bonos)

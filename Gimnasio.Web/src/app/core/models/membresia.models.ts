@@ -13,6 +13,8 @@ export interface MembresiaResumenDto {
   fechaFinPeriodo: string;
   /** Contratada con un bono vigente: su periodo arrancará cuando se agote el bono (fechas provisionales). */
   enEspera: boolean;
+  /** Solo en la actual: membresía ya pagada que empezará cuando acabe el periodo de la actual. */
+  renovacion?: MembresiaResumenDto | null;
 }
 
 export interface CrearMembresiaDto {

@@ -5,6 +5,7 @@ import {
   conConfirmacion,
   contextoApi,
   enDias,
+  entrarPorUI,
   expect,
   fichaClase,
   irASemanaDe,
@@ -170,6 +171,45 @@ test.describe('Gestión de clientes como Admin', () => {
     expect(await conConfirmacion(page, page.getByRole('button', { name: 'Eliminar perfil' }))).toContain(socio.nombre);
     await expect(page).toHaveURL(/\/gestion\/clientes$/);
     await expect(page.locator('tbody tr').filter({ hasText: socio.email })).toHaveCount(0);
+  });
+});
+
+test.describe('Renovación de membresía como Admin', () => {
+  test.use({ storageState: ESTADO_ADMIN });
+
+  test('renueva antes de que acabe: la nueva queda para cuando termine la actual', async ({ page, browser }) => {
+    const gestion = await Gestion.crear();
+    const socio = await registrar(await contextoApi(), 'renueva');
+    await gestion.darMembresia(socio.id, 8);
+
+    await page.goto(`/gestion/clientes/${socio.id}`);
+    await page.getByRole('button', { name: 'Renovar membresía' }).click();
+    await expect(page.locator('form .aviso')).toContainText('empezará cuando acabe la membresía actual');
+    // Propone el mismo tipo y créditos que la actual.
+    await expect(page.getByLabel('Tipo')).toHaveValue('MemFit');
+    await expect(page.getByLabel('Créditos del periodo')).toHaveValue('8');
+    await page.getByLabel('Tipo').selectOption('MemPro');
+    await page.getByLabel('Créditos del periodo').fill('12');
+    await page.getByRole('button', { name: 'Crear', exact: true }).click();
+
+    await expect(page.locator('.aviso').first()).toContainText('Membresía renovada');
+    const renovacion = page.locator('.tarjeta-renovacion');
+    await expect(renovacion).toContainText('Tipo: Pro');
+    await expect(renovacion).toContainText('Créditos: 12');
+    await expect(page.getByText('Créditos: 8 / 8')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Renovar membresía' })).toHaveCount(0);
+
+    // El socio lo ve en su perfil.
+    const contexto = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'es-ES' });
+    const paginaSocio = await contexto.newPage();
+    await entrarPorUI(paginaSocio, socio.email, socio.password);
+    await paginaSocio.getByRole('link', { name: 'Perfil' }).click();
+    await expect(paginaSocio.locator('.tarjeta-perfil')).toContainText('Renovada: Pro');
+    await contexto.close();
+
+    expect(await conConfirmacion(page, renovacion.getByRole('button', { name: 'Eliminar renovación' }))).toContain('renovación');
+    await expect(renovacion).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Renovar membresía' })).toBeVisible();
   });
 });
 

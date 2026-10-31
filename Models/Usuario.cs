@@ -16,7 +16,8 @@ namespace Gimnasio.Models
         [JsonIgnore]
         public string PasswordHash { get; set; } = null!;
 
-        public Membresia? Membresia { get; set; }
+        // La actual y, como mucho, una renovación que empieza al acabar la actual (ver ColaCreditos).
+        public ICollection<Membresia> Membresias { get; set; } = new List<Membresia>();
         public ICollection<Reserva> Reservas { get; set; } = new List<Reserva>();
         public ICollection<Bono> Bonos { get; set; } = new List<Bono>();
         public ICollection<Clase> ClasesComoProfesor { get; set; } = new List<Clase>();

@@ -12,6 +12,10 @@ namespace Gimnasio.Services
     /// - Bono en espera tras una membresía: su caducidad se desplaza lo que haya durado la espera.
     /// Una membresía ilimitada solo se agota al terminar su periodo.
     ///
+    /// Un usuario puede tener además una renovación: una membresía contratada antes de que
+    /// acabe el periodo de la actual, que empieza justo cuando ese periodo termina. Al llegar
+    /// ese momento la renovación pasa a ser la actual y la vieja se borra.
+    ///
     /// La activación es perezosa (se evalúa al reservar y al consultar o editar membresía/bonos),
     /// sin tarea programada. No guarda: el llamador hace <c>SaveChangesAsync</c>.
     /// </summary>
@@ -23,10 +27,34 @@ namespace Gimnasio.Services
         public static bool BonoVigente(Bono b, DateTime ahora) =>
             !b.EnEspera && b.FechaCaducidad >= ahora && b.SesionesDisponibles > 0;
 
+        /// <summary>
+        /// La primera membresía cuyo periodo no ha terminado (o en espera tras un bono); si todas
+        /// han terminado, la última. Las anteriores ya han sido sustituidas por una renovación.
+        /// </summary>
+        public static Membresia? MembresiaActual(IEnumerable<Membresia> membresias, DateTime ahora)
+        {
+            var ordenadas = membresias.OrderBy(m => m.FechaInicioPeriodo).ToList();
+            return ordenadas.FirstOrDefault(m => m.EnEspera || m.FechaFinPeriodo >= ahora) ?? ordenadas.LastOrDefault();
+        }
+
+        /// <summary>La membresía que empezará cuando acabe la actual, si se ha renovado.</summary>
+        public static Membresia? Renovacion(IEnumerable<Membresia> membresias, DateTime ahora)
+        {
+            var actual = MembresiaActual(membresias, ahora);
+            return actual == null
+                ? null
+                : membresias.Where(m => m.FechaInicioPeriodo > actual.FechaInicioPeriodo)
+                    .OrderBy(m => m.FechaInicioPeriodo)
+                    .FirstOrDefault();
+        }
+
+        public static async Task<Membresia?> MembresiaActualAsync(GimnasioDbContext context, int usuarioId, DateTime ahora) =>
+            MembresiaActual(await context.Membresias.Where(m => m.UsuarioId == usuarioId).ToListAsync(), ahora);
+
         // Un bono nuevo espera si hay una membresía por gastar (vigente o ella misma en espera).
         public static async Task<bool> BonoNuevoDebeEsperarAsync(GimnasioDbContext context, int usuarioId, DateTime ahora)
         {
-            var membresia = await context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == usuarioId);
+            var membresia = await MembresiaActualAsync(context, usuarioId, ahora);
             return membresia != null && (membresia.EnEspera || MembresiaVigente(membresia, ahora));
         }
 
@@ -39,9 +67,17 @@ namespace Gimnasio.Services
         /// <returns><c>true</c> si se ha activado algo.</returns>
         public static async Task<bool> ActivarEnEsperaAsync(GimnasioDbContext context, int usuarioId, DateTime ahora)
         {
-            var membresia = await context.Membresias.FirstOrDefaultAsync(m => m.UsuarioId == usuarioId);
+            var membresias = await context.Membresias.Where(m => m.UsuarioId == usuarioId).ToListAsync();
+            var membresia = MembresiaActual(membresias, ahora);
             var bonos = await context.Bonos.Where(b => b.UsuarioId == usuarioId).ToListAsync();
             bool cambios = false;
+
+            // Una renovación ya empezada sustituye a la membresía cuyo periodo ha terminado.
+            foreach (var vieja in membresias.Where(m => membresia != null && m.FechaInicioPeriodo < membresia.FechaInicioPeriodo))
+            {
+                context.Membresias.Remove(vieja);
+                cambios = true;
+            }
 
             // Activar algo puede dejar paso a lo siguiente (bono → membresía → bono comprado
             // durante la membresía en espera), así que se repite hasta que no cambie nada.

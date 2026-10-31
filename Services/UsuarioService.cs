@@ -19,7 +19,7 @@ namespace Gimnasio.Services
         public async Task<PerfilUsuarioDto?> GetPerfilUsuarioAsync(int usuarioId)
         {
             var usuario = await _context.Usuarios
-                .Include(u => u.Membresia)
+                .Include(u => u.Membresias)
                 .FirstOrDefaultAsync(u => u.Id == usuarioId);
 
             return usuario == null ? null : MapPerfil(usuario);
@@ -27,7 +27,7 @@ namespace Gimnasio.Services
 
         public async Task<IEnumerable<PerfilUsuarioDto>> ListarAsync(Rol? filtroRol = null)
         {
-            var query = _context.Usuarios.Include(u => u.Membresia).AsQueryable();
+            var query = _context.Usuarios.Include(u => u.Membresias).AsQueryable();
             if (filtroRol is { } rol) query = query.Where(u => u.Rol == rol);
 
             var usuarios = await query.OrderBy(u => u.Nombre).ToListAsync();
@@ -77,17 +77,24 @@ namespace Gimnasio.Services
             return (true, "Rol actualizado");
         }
 
-        private static PerfilUsuarioDto MapPerfil(Models.Usuario usuario) => new()
+        private static PerfilUsuarioDto MapPerfil(Models.Usuario usuario)
         {
-            Id = usuario.Id,
-            Matricula = usuario.Matricula,
-            Nombre = usuario.Nombre,
-            Telefono = usuario.Telefono,
-            Email = usuario.Email,
-            Rol = usuario.Rol.ToString(),
-            TipoMembresia = usuario.Membresia?.NombreMembresia.GetDescription(),
-            CreditosDisponibles = usuario.Membresia?.CreditosDisponibles ?? 0,
-            VencimientoMembresia = usuario.Membresia?.FechaFinPeriodo
-        };
+            var actual = ColaCreditos.MembresiaActual(usuario.Membresias, DateTime.Now);
+            var renovacion = ColaCreditos.Renovacion(usuario.Membresias, DateTime.Now);
+            return new()
+            {
+                Id = usuario.Id,
+                Matricula = usuario.Matricula,
+                Nombre = usuario.Nombre,
+                Telefono = usuario.Telefono,
+                Email = usuario.Email,
+                Rol = usuario.Rol.ToString(),
+                TipoMembresia = actual?.NombreMembresia.GetDescription(),
+                CreditosDisponibles = actual?.CreditosDisponibles ?? 0,
+                VencimientoMembresia = actual?.FechaFinPeriodo,
+                TipoRenovacion = renovacion?.NombreMembresia.GetDescription(),
+                InicioRenovacion = renovacion?.FechaInicioPeriodo
+            };
+        }
     }
 }

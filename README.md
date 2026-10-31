@@ -131,6 +131,11 @@ exponen navegaciones ni el `PasswordHash`.
   (créditos a 0 o fin del periodo; una ilimitada, solo al fin del periodo) y su caducidad se
   desplaza lo que haya esperado. Al revés, una membresía contratada con un bono vigente espera
   a que se agote el bono y su periodo arranca en ese momento, conservando la duración.
+- **Renovación de membresía**: dar de alta una membresía a un socio que ya tiene una la
+  sustituye si la actual está caducada; si aún está en su periodo, la nueva queda como
+  **renovación** y empieza justo cuando acaba la actual (conserva la duración indicada; hasta
+  entonces se gastan los créditos que queden). Solo puede haber una renovación pendiente.
+  `GET /api/membresias/usuario/{id}` devuelve la actual con la renovación en `renovacion`.
 
 ## Cliente web (`Gimnasio.Web/`)
 

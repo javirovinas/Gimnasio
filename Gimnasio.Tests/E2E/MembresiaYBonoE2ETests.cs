@@ -20,17 +20,6 @@ public class MembresiaYBonoE2ETests
         Assert.False(membresia.EnEspera);
         Assert.Equal(10, membresia.CreditosDisponibles);
 
-        var segunda = await _api.Admin.PostJsonAsync("/api/membresias", new
-        {
-            usuarioId = socio.UsuarioId,
-            nombreMembresia = "MemPro",
-            esIlimitada = false,
-            creditosTotalesPeriodo = 12,
-            fechaInicioPeriodo = ApiFixture.Fecha(DateTime.Now),
-            fechaFinPeriodo = ApiFixture.Fecha(DateTime.Now.AddDays(30))
-        });
-        Assert.Equal(HttpStatusCode.BadRequest, segunda.StatusCode);
-
         var editar = await _api.Profesor.PutJsonAsync($"/api/membresias/{membresia.Id}", new { creditosDisponibles = 6, nombreMembresia = "MemPro" });
         var editada = await socio.GetJsonAsync<MembresiaResumenDto>($"/api/membresias/usuario/{socio.UsuarioId}");
         Assert.Equal(HttpStatusCode.OK, editar.StatusCode);
@@ -46,6 +35,71 @@ public class MembresiaYBonoE2ETests
         var borrar = await _api.Admin.DeleteAsync($"/api/membresias/{membresia.Id}");
         Assert.Equal(HttpStatusCode.OK, borrar.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await socio.GetAsync($"/api/membresias/usuario/{socio.UsuarioId}")).StatusCode);
+    }
+
+    private object NuevaMembresia(int usuarioId, string nombre = "MemPro", int creditos = 12) => new
+    {
+        usuarioId,
+        nombreMembresia = nombre,
+        esIlimitada = false,
+        creditosTotalesPeriodo = creditos,
+        fechaInicioPeriodo = ApiFixture.Fecha(DateTime.Today),
+        fechaFinPeriodo = ApiFixture.Fecha(DateTime.Today.AddDays(30))
+    };
+
+    [Fact]
+    public async Task Renovar_antes_de_que_acabe_deja_la_nueva_para_cuando_termine()
+    {
+        var socio = await _api.RegistrarAsync("renueva");
+        var actual = await _api.DarMembresiaAsync(socio.UsuarioId, creditos: 8, dias: 10);
+
+        var renovar = await _api.Profesor.PostJsonAsync("/api/membresias", NuevaMembresia(socio.UsuarioId));
+        Assert.Equal(HttpStatusCode.Created, renovar.StatusCode);
+        var renovacion = (await renovar.LeerAsync<MembresiaResumenDto>())!;
+        Assert.Equal(actual.FechaFinPeriodo, renovacion.FechaInicioPeriodo);
+
+        // Sigue gastándose la actual; la renovación se ve aparte, también en el perfil.
+        var vista = await socio.GetJsonAsync<MembresiaResumenDto>($"/api/membresias/usuario/{socio.UsuarioId}");
+        Assert.Equal(actual.Id, vista.Id);
+        Assert.Equal(renovacion.Id, vista.Renovacion!.Id);
+        var perfil = await socio.GetJsonAsync<PerfilUsuarioDto>("/api/usuarios/me");
+        Assert.Equal("Fit", perfil.TipoMembresia);
+        Assert.Equal("Pro", perfil.TipoRenovacion);
+        Assert.Equal(actual.FechaFinPeriodo, perfil.InicioRenovacion);
+
+        var otra = await _api.Admin.PostJsonAsync("/api/membresias", NuevaMembresia(socio.UsuarioId));
+        Assert.Equal(HttpStatusCode.BadRequest, otra.StatusCode);
+        Assert.Contains("renovación pendiente", await otra.Content.ReadAsStringAsync());
+
+        // Borrar la actual hace empezar ya la renovación.
+        await _api.Admin.DeleteAsync($"/api/membresias/{actual.Id}");
+        var ahora = await socio.GetJsonAsync<MembresiaResumenDto>($"/api/membresias/usuario/{socio.UsuarioId}");
+        Assert.Equal(renovacion.Id, ahora.Id);
+        Assert.True(ahora.FechaInicioPeriodo <= DateTime.Now);
+        Assert.Null(ahora.Renovacion);
+    }
+
+    [Fact]
+    public async Task Crear_sobre_una_caducada_la_sustituye()
+    {
+        var socio = await _api.RegistrarAsync("caducada");
+        var vieja = await _api.DarMembresiaAsync(socio.UsuarioId, creditos: 8);
+        var caducar = await _api.Admin.PutJsonAsync($"/api/membresias/{vieja.Id}", new
+        {
+            fechaInicioPeriodo = ApiFixture.Fecha(DateTime.Today.AddDays(-40)),
+            fechaFinPeriodo = ApiFixture.Fecha(DateTime.Today.AddDays(-10))
+        });
+        caducar.EnsureSuccessStatusCode();
+
+        var nueva = await _api.Admin.PostJsonAsync("/api/membresias", NuevaMembresia(socio.UsuarioId, "MemBasic", 4));
+        Assert.Equal(HttpStatusCode.Created, nueva.StatusCode);
+
+        var vista = await socio.GetJsonAsync<MembresiaResumenDto>($"/api/membresias/usuario/{socio.UsuarioId}");
+        Assert.Equal(Models.NombreMembresia.MemBasic, vista.NombreMembresia);
+        Assert.Equal(4, vista.CreditosDisponibles);
+        Assert.Null(vista.Renovacion);
+        // La caducada ya no existe.
+        Assert.Equal(HttpStatusCode.BadRequest, (await _api.Admin.DeleteAsync($"/api/membresias/{vieja.Id}")).StatusCode);
     }
 
     [Fact]

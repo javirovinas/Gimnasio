@@ -10,6 +10,8 @@ export interface PerfilUsuarioDto {
   tipoMembresia: string | null;
   creditosDisponibles: number;
   vencimientoMembresia: string | null;
+  tipoRenovacion: string | null;
+  inicioRenovacion: string | null;
 }
 
 export interface ActualizarPerfilDto {

@@ -18,6 +18,9 @@
         @if (perfil()!.vencimientoMembresia) {
           <p><strong>Vence:</strong> {{ perfil()!.vencimientoMembresia | date: 'd MMM yyyy' }}</p>
         }
+        @if (perfil()!.tipoRenovacion) {
+          <p><strong>Renovada:</strong> {{ perfil()!.tipoRenovacion }} desde el {{ perfil()!.inicioRenovacion | date: 'd MMM yyyy' }}</p>
+        }
         <p><strong>Bonos:</strong> {{ bonos().length === 0 ? 'Ninguno' : '' }}</p>
         @if (bonos().length > 0) {
           <ul class="lista-bonos">
