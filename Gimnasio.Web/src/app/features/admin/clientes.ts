@@ -80,6 +80,7 @@ export class Clientes implements OnInit {
   }
 
   eliminar(usuario: PerfilUsuarioDto): void {
+    if (!confirm(`¿Eliminar el perfil de ${usuario.nombre} (${usuario.email})? Se borrarán también sus reservas, membresía y bonos.`)) return;
     this.mensaje.set(null);
     this.usuariosService.eliminar(usuario.id).subscribe({
       next: (respuesta) => {

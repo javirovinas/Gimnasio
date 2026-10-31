@@ -104,6 +104,8 @@ export class AdminClases implements OnInit {
   }
 
   eliminar(clase: ClaseResumenDto): void {
+    const cuando = new Date(clase.fechaHora).toLocaleString('es', { dateStyle: 'full', timeStyle: 'short' });
+    if (!confirm(`¿Eliminar la clase del ${cuando}? No se puede deshacer.`)) return;
     this.mensaje.set(null);
     this.clasesService.eliminar(clase.id).subscribe({
       next: (respuesta) => {

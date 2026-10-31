@@ -2,6 +2,7 @@ import {
   ESTADO_ADMIN,
   ESTADO_PROFESOR,
   Gestion,
+  conConfirmacion,
   contextoApi,
   enDias,
   expect,
@@ -48,7 +49,11 @@ test.describe('Gestión como Profesor', () => {
     await expect(fichaClase(page, fecha)).toContainText('50 min');
 
     await page.getByRole('link', { name: 'Gestión · Clases' }).click();
-    await fila.getByRole('button', { name: 'Eliminar' }).click();
+    // Si se cancela la confirmación, la clase sigue ahí.
+    const texto = await conConfirmacion(page, fila.getByRole('button', { name: 'Eliminar' }), false);
+    expect(texto).toContain('17:45');
+    await expect(fila).toHaveCount(1);
+    await conConfirmacion(page, fila.getByRole('button', { name: 'Eliminar' }));
     await expect(fila).toHaveCount(0);
   });
 
@@ -99,11 +104,19 @@ test.describe('Gestión de clientes como Admin', () => {
     await page.getByRole('button', { name: 'Crear', exact: true }).click();
 
     await expect(page.locator('.aviso')).toContainText('Cliente creado');
-    await expect(page.locator('tbody tr').filter({ hasText: `alta-${s}@e2e.test` })).toHaveCount(1);
+    const fila = page.locator('tbody tr').filter({ hasText: `alta-${s}@e2e.test` });
+    await expect(fila).toHaveCount(1);
 
     // Sigue siendo el Admin (la respuesta del registro no pisa su token).
     await page.getByRole('link', { name: 'Perfil' }).click();
     await expect(page.locator('.tarjeta-perfil')).toContainText(admin.email);
+
+    // Y lo borra desde el listado, tras confirmar.
+    await page.getByRole('link', { name: 'Gestión · Clientes' }).click();
+    await conConfirmacion(page, fila.getByRole('button', { name: 'Eliminar' }), false);
+    await expect(fila).toHaveCount(1);
+    expect(await conConfirmacion(page, fila.getByRole('button', { name: 'Eliminar' }))).toContain(`alta-${s}@e2e.test`);
+    await expect(fila).toHaveCount(0);
   });
 
   test('ficha de cliente: membresía, bono en espera, rol y borrado', async ({ page }) => {
@@ -137,13 +150,24 @@ test.describe('Gestión de clientes como Admin', () => {
     // Rol: ascender y revocar
     await page.getByRole('button', { name: 'Ascender a Profesor' }).click();
     await expect(page.locator('.tarjeta-perfil').first()).toContainText('Rol: Profesor');
-    await page.getByRole('button', { name: 'Eliminar perfil' }).click();
+    await conConfirmacion(page, page.getByRole('button', { name: 'Eliminar perfil' }));
     await expect(page.locator('.aviso')).toContainText('revoca primero ese rol');
     await page.getByRole('button', { name: 'Quitar rol (dejar en Socio)' }).click();
     await expect(page.locator('.tarjeta-perfil').first()).toContainText('Rol: Socio');
 
+    // Bono y membresía: cancelar la confirmación no borra nada; aceptarla, sí.
+    const eliminarBono = page.locator('tbody tr').filter({ hasText: 'En espera' }).getByRole('button', { name: 'Eliminar' });
+    expect(await conConfirmacion(page, eliminarBono, false)).toContain('5 sesiones');
+    await expect(eliminarBono).toHaveCount(1);
+    await conConfirmacion(page, eliminarBono);
+    await expect(page.getByText('Sin bonos.')).toBeVisible();
+    await conConfirmacion(page, page.getByRole('button', { name: 'Eliminar membresía' }), false);
+    await expect(page.getByText('Créditos: 10 / 10')).toBeVisible();
+    await conConfirmacion(page, page.getByRole('button', { name: 'Eliminar membresía' }));
+    await expect(page.getByRole('button', { name: 'Crear membresía' })).toBeVisible();
+
     // Borrado
-    await page.getByRole('button', { name: 'Eliminar perfil' }).click();
+    expect(await conConfirmacion(page, page.getByRole('button', { name: 'Eliminar perfil' }))).toContain(socio.nombre);
     await expect(page).toHaveURL(/\/gestion\/clientes$/);
     await expect(page.locator('tbody tr').filter({ hasText: socio.email })).toHaveCount(0);
   });

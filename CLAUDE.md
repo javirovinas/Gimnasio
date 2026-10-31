@@ -380,9 +380,11 @@ dominio" arriba:
      (`ETIQUETA_MEMBRESIA`, `ETIQUETA_ESTADO_RESERVA`, `ETIQUETA_CREDITO_USADO`).
   4. ~~El perfil no mostraba bonos.~~ **Arreglado**: lista de bonos (vía `bonos/mis-bonos`) con
      "En espera"; "Créditos disponibles" solo se muestra si hay membresía.
-  5. Los "Eliminar" (clientes, clases, membresía, bono) no piden confirmación. **Pendiente.**
-  6. Espaciado en la ficha de cliente (títulos pegados a las tarjetas, "Añadir bono" pegado a la
-     tabla). **Pendiente.**
+  5. ~~Los "Eliminar" no pedían confirmación.~~ **Arreglado**: `confirm()` nativo con el detalle
+     de lo que se borra (clases, clientes, membresía, bono). En Playwright los diálogos se
+     descartan solos: usar `conConfirmacion()` de `apoyo.ts` (registra el manejador antes del click).
+  6. ~~Espaciado en la ficha de cliente.~~ **Arreglado** en `cliente-detalle.scss`; el estado de
+     las reservas usa la misma etiqueta de color que "Mis reservas" (`claseEstadoReserva`).
 
 ## Pendiente real (no eran bugs)
 

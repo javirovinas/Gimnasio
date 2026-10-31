@@ -11,7 +11,7 @@ import { PerfilUsuarioDto, Rol } from '../../core/models/usuario.models';
 import { MembresiaResumenDto, NombreMembresia } from '../../core/models/membresia.models';
 import { BonoResumenDto } from '../../core/models/bono.models';
 import { ReservaResumenDto } from '../../core/models/reserva.models';
-import { ETIQUETA_ESTADO_RESERVA, ETIQUETA_MEMBRESIA } from '../../core/utils/etiquetas';
+import { ETIQUETA_ESTADO_RESERVA, ETIQUETA_MEMBRESIA, claseEstadoReserva } from '../../core/utils/etiquetas';
 
 @Component({
   imports: [DatePipe, FormsModule, RouterLink],
@@ -29,6 +29,7 @@ export class ClienteDetalle implements OnInit {
   readonly mensaje = signal<string | null>(null);
   readonly etiquetaMembresia = ETIQUETA_MEMBRESIA;
   readonly etiquetaEstado = ETIQUETA_ESTADO_RESERVA;
+  readonly claseEstado = claseEstadoReserva;
 
   editandoPerfil = false;
   nombreEditado = '';
@@ -79,6 +80,8 @@ export class ClienteDetalle implements OnInit {
   }
 
   eliminarUsuario(): void {
+    const nombre = this.perfil()?.nombre ?? 'este cliente';
+    if (!confirm(`¿Eliminar el perfil de ${nombre}? Se borrarán también sus reservas, membresía y bonos.`)) return;
     this.mensaje.set(null);
     this.usuariosService.eliminar(this.usuarioId).subscribe({
       next: () => this.router.navigate(['/gestion/clientes']),
@@ -195,6 +198,7 @@ export class ClienteDetalle implements OnInit {
   eliminarMembresia(): void {
     const membresia = this.membresia();
     if (!membresia) return;
+    if (!confirm('¿Eliminar la membresía de este cliente? No se puede deshacer.')) return;
 
     this.membresiasService.eliminar(membresia.id).subscribe({
       next: () => {
@@ -225,6 +229,8 @@ export class ClienteDetalle implements OnInit {
   }
 
   eliminarBono(bono: BonoResumenDto): void {
+    const sesiones = `${bono.sesionesDisponibles} ${bono.sesionesDisponibles === 1 ? 'sesión' : 'sesiones'}`;
+    if (!confirm(`¿Eliminar el bono de ${sesiones}? No se puede deshacer.`)) return;
     this.bonosService.eliminar(bono.id).subscribe({
       next: () => {
         this.bonos.set(this.bonos().filter((b) => b.id !== bono.id));

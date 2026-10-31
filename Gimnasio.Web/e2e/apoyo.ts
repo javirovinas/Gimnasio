@@ -1,4 +1,4 @@
-import { APIRequestContext, Page, expect, request, test as base } from '@playwright/test';
+import { APIRequestContext, Locator, Page, expect, request, test as base } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -138,6 +138,22 @@ export async function irASemanaDe(page: Page, fecha: Date): Promise<void> {
   };
   const semanas = Math.round((lunes(fecha).getTime() - lunes(new Date()).getTime()) / (7 * 24 * 3600 * 1000));
   for (let i = 0; i < semanas; i++) await page.getByRole('button', { name: 'Semana siguiente →' }).click();
+}
+
+/**
+ * Pulsa un botón que pide confirmación con `confirm()` y acepta (o rechaza) el diálogo.
+ * Devuelve el texto del diálogo para poder comprobarlo.
+ */
+export async function conConfirmacion(page: Page, boton: Locator, aceptar = true): Promise<string> {
+  // El manejador va antes del click: con el diálogo abierto, el click no termina.
+  let texto = '';
+  page.once('dialog', (d) => {
+    texto = d.message();
+    void (aceptar ? d.accept() : d.dismiss());
+  });
+  await boton.click();
+  expect(texto, 'se esperaba un diálogo de confirmación').not.toBe('');
+  return texto;
 }
 
 /** La ficha de una clase en el calendario, localizada por su día y hora. */

@@ -1,0 +1,10 @@
+h2 {
+  margin-top: 2.25rem;
+}
+
+/* "Añadir bono" y su formulario, separados de la tabla de bonos. */
+.tabla + button,
+.tabla + form,
+p + form {
+  margin-top: 0.9rem;
+}

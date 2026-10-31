@@ -161,7 +161,7 @@
           @for (reserva of reservas(); track reserva.id) {
             <tr>
               <td>{{ reserva.fechaClase | date: 'EEE d MMM, HH:mm' }}</td>
-              <td>{{ etiquetaEstado[reserva.estadoReserva] }}</td>
+              <td><span class="etiqueta-estado" [class]="claseEstado(reserva.estadoReserva)">{{ etiquetaEstado[reserva.estadoReserva] }}</span></td>
               <td>
                 @if (reserva.estadoReserva === 'Activa') {
                   <button type="button" class="peligro" (click)="cancelarReserva(reserva)">Cancelar</button>

@@ -2,7 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ReservasService } from '../core/services/reservas.service';
 import { ReservaResumenDto } from '../core/models/reserva.models';
-import { ETIQUETA_CREDITO_USADO, ETIQUETA_ESTADO_RESERVA } from '../core/utils/etiquetas';
+import { ETIQUETA_CREDITO_USADO, ETIQUETA_ESTADO_RESERVA, claseEstadoReserva } from '../core/utils/etiquetas';
 
 @Component({
   imports: [DatePipe],
@@ -17,6 +17,7 @@ export class MisReservas implements OnInit {
   readonly cancelandoId = signal<number | null>(null);
   readonly etiquetaEstado = ETIQUETA_ESTADO_RESERVA;
   readonly etiquetaCredito = ETIQUETA_CREDITO_USADO;
+  readonly claseEstado = claseEstadoReserva;
 
   constructor(private readonly reservasService: ReservasService) {}
 
@@ -50,11 +51,5 @@ export class MisReservas implements OnInit {
         this.cancelandoId.set(null);
       },
     });
-  }
-
-  claseEstado(reserva: ReservaResumenDto): string {
-    if (reserva.estadoReserva === 'Activa') return 'activa';
-    if (reserva.estadoReserva === 'Penalizada') return 'penalizada';
-    return 'cancelada';
   }
 }

@@ -22,6 +22,13 @@ export const ETIQUETA_ESTADO_RESERVA: Record<EstadoReserva, string> = {
   Penalizada: 'Penalizada',
 };
 
+/** Clase CSS de `.etiqueta-estado` para el estado de una reserva. */
+export function claseEstadoReserva(estado: EstadoReserva): string {
+  if (estado === 'Activa') return 'activa';
+  if (estado === 'Penalizada') return 'penalizada';
+  return 'cancelada';
+}
+
 export const ETIQUETA_CREDITO_USADO: Record<TipoCreditoUsado, string> = {
   Ninguno: '—',
   Ilimitada: 'Membresía ilimitada',
