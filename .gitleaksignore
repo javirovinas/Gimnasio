@@ -1,0 +1,10 @@
+# Falsos positivos revisados (formato: commit:archivo:regla:línea).
+# Clave JWT falsa de los tests unitarios
+63ea41c58e826dc80f30d35266442420159916e4:Gimnasio.Tests/AuthServiceRefreshTokenTests.cs:generic-api-key:25
+63ea41c58e826dc80f30d35266442420159916e4:Gimnasio.Tests/AuthServiceRolTests.cs:generic-api-key:37
+# Clave JWT falsa de los tests E2E de la API
+1a1a88ed6260c9ae76b019a5d7d23ab6cdf43449:Gimnasio.Tests/E2E/ApiFixture.cs:generic-api-key:48
+# Contraseña del rol temporal gym_e2e de las pruebas E2E web
+abd94c20143931093109db7cfca8572a44697d0f:Gimnasio.Web/e2e/arrancar-api.mjs:connection-string-password:14
+# Marcador TU_PASSWORD del README
+69942349467faf284b8cfb2e9284facfa0476430:README.md:connection-string-password:31
