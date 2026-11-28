@@ -37,6 +37,10 @@ dotnet user-secrets set "Jwt:Key" "una-clave-aleatoria-de-al-menos-32-caracteres
 En producción, las mismas claves se pueden pasar como variables de entorno
 (`ConnectionStrings__DefaultConnection`, `Jwt__Key`).
 
+El CI comprueba con [gitleaks](https://github.com/gitleaks/gitleaks) que no haya secretos en
+el historial (`.gitleaks.toml` y `.gitleaksignore` en la raíz). Para comprobarlo en local antes de
+subir: `gitleaks git .`
+
 ### 3. Migraciones
 
 ```bash

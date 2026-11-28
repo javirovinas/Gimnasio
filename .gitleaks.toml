@@ -1,0 +1,12 @@
+# Configuración de gitleaks: reglas por defecto + contraseñas en cadenas de conexión,
+# que las reglas de serie no detectan.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "connection-string-password"
+description = "Password en cadena de conexión"
+regex = '''(?i)password=([^;"'\s]+)'''
+secretGroup = 1
+[rules.allowlist]
+regexes = ['''^CHANGE_ME$''']

@@ -7,6 +7,27 @@ on:
     branches: [master]
 
 jobs:
+  secretos:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # historial completo para escanear todos los commits
+
+      - name: Instalar gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          archivo="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/$archivo"
+          curl -sSfL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $archivo\$" | sha256sum -c -
+          tar -xzf "$archivo" gitleaks
+
+      - name: Buscar secretos
+        run: ./gitleaks git . --redact --no-banner --verbose
+
   build-and-test:
     runs-on: ubuntu-latest
 

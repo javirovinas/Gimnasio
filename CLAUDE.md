@@ -41,6 +41,14 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Po
 dotnet user-secrets set "Jwt:Key" "<clave aleatoria >=32 chars>"
 ```
 
+**Escaneo de secretos (gitleaks):** el job `secretos` del CI pasa `gitleaks git .` por todo el
+historial. `.gitleaks.toml` añade a las reglas de serie `connection-string-password` (las de serie
+no detectan la clave Password de las cadenas de conexión; `CHANGE_ME` está permitido). `.gitleaksignore`
+lista los falsos positivos revisados (claves JWT de tests, rol `gym_e2e`, `TU_PASSWORD` del README)
+por huella `commit:archivo:regla:línea`. En local: `gitleaks git .` (debe decir *no leaks found*).
+Si aparece un falso positivo nuevo, revisarlo y añadir su huella; un secreto real se quita del
+historial con `git filter-repo --replace-text` (se hizo el 2026-11-28 con la contraseña de la BD).
+
 **Nota:** hay datos de prueba en la BD de desarrollo (`ana@test.com` / `clave1234`, ahora **Admin**
 por ser el primer usuario registrado; una clase de dic. 2026; una membresía). Bórralos o recrea la
 BD si molestan.
@@ -267,7 +275,8 @@ Orden aproximado de prioridad. Ver el detalle en el historial de la conversació
     con zona horaria sigue pendiente si se quiere multi-sede.
 19. ~~Restos de plantilla~~ → `WeatherForecast.cs` y `Gimnasio.http` borrados.
 20. ~~README vacío~~ → `README.md` con setup, auth y endpoints.
-21. ~~Sin CI~~ → `.github/workflows/ci.yml` (build + test en push/PR a `master`).
+21. ~~Sin CI~~ → `.github/workflows/ci.yml` (build + test en push/PR a `master`, y job
+    `secretos` con gitleaks).
 22. ~~Sin tests~~ → `Gimnasio.Tests/` (xUnit): `PasswordHasher` y cancelación/devolución de crédito
     de `ReservaService` (12 tests, InMemory). `CrearReservaAsync` necesita Postgres por el
     `FOR UPDATE`, no cubierto.
